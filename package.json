@@ -1,0 +1,22 @@
+{
+  "name": "aventure",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "api"
+  ],
+  "scripts": {
+    "dev:crew": "bun --filter @aventure/crew dev",
+    "dev:venue": "bun --filter @aventure/venue dev",
+    "dev:api": "bun --filter @aventure/api dev",
+    "build": "bun --filter '*' build",
+    "typecheck": "bun --filter '*' typecheck",
+    "lint": "bun --filter '*' lint"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  }
+}
