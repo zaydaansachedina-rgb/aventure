@@ -1,5 +1,9 @@
 # aventure
 
+## Product context
+
+Read [`docs/product-spec.md`](./docs/product-spec.md) and [`docs/build-plan.md`](./docs/build-plan.md) for full product context.
+
 ## gstack
 
 This project uses [gstack](https://github.com/garrytan/gstack) for browsing and workflows.
