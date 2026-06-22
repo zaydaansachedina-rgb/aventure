@@ -2,7 +2,7 @@
 
 ## Product context
 
-Read [`docs/product-spec.md`](./docs/product-spec.md) and [`docs/build-plan.md`](./docs/build-plan.md) for full product context.
+Read [`docs/product-spec.md`](./docs/product-spec.md), [`docs/build-plan.md`](./docs/build-plan.md), and [`docs/venue-workflow.md`](./docs/venue-workflow.md) for full product context.
 
 ## gstack
 
