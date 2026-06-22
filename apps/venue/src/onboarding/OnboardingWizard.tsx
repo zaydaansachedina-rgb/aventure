@@ -92,8 +92,28 @@ export function OnboardingWizard() {
 
   if (showPayouts) {
     return (
-      <Page>
+      <Page center>
         <StripeConnectStub onBack={() => setShowPayouts(false)} />
+      </Page>
+    );
+  }
+
+  if (stepIndex === WELCOME) {
+    return (
+      <Page center>
+        <WelcomeStep onNext={handleNext} />
+      </Page>
+    );
+  }
+
+  if (stepIndex === ALL_SET) {
+    return (
+      <Page center>
+        <AllSetStep
+          draft={draft}
+          onViewPayouts={() => setShowPayouts(true)}
+          onStartOver={startOver}
+        />
       </Page>
     );
   }
@@ -122,8 +142,6 @@ export function OnboardingWizard() {
           <ProgressBar current={stepIndex} total={LAST_STEP} />
         </div>
       ) : null}
-
-      {stepIndex === WELCOME ? <WelcomeStep onNext={handleNext} /> : null}
 
       {stepIndex === 1 ? (
         <BasicsStep
@@ -165,21 +183,27 @@ export function OnboardingWizard() {
           submitting={submitting}
         />
       ) : null}
-
-      {stepIndex === ALL_SET ? (
-        <AllSetStep
-          draft={draft}
-          onViewPayouts={() => setShowPayouts(true)}
-          onStartOver={startOver}
-        />
-      ) : null}
     </Page>
   );
 }
 
-function Page({ children }: { children: ReactNode }) {
+function Page({
+  children,
+  center = false,
+}: {
+  children: ReactNode;
+  center?: boolean;
+}) {
+  // Short bookend screens (welcome, all-set, payouts) center vertically so they
+  // do not float at the top of a tall viewport. The numbered steps stay
+  // top-aligned so the CTA does not jump as step height changes.
   return (
-    <main className="min-h-screen bg-cream px-4 py-10 font-sans text-ink">
+    <main
+      className={[
+        "min-h-screen bg-cream px-4 py-10 font-sans text-ink",
+        center ? "flex items-center justify-center" : "",
+      ].join(" ")}
+    >
       <div className="mx-auto w-full max-w-xl">{children}</div>
     </main>
   );
