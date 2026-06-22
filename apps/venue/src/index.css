@@ -1,3 +1,14 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  html {
+    /* Fraunces optical sizing for headlines */
+    font-feature-settings: "ss01";
+  }
+
+  body {
+    @apply bg-cream text-ink font-sans antialiased;
+  }
+}

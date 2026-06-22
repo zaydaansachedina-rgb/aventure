@@ -1,41 +1,30 @@
-// Design tokens shared across the crew and venue apps.
-// These mirror the Tailwind theme extension so values stay in sync.
+// Golden Hour design tokens. Single source of truth, mirrored into each app's
+// Tailwind theme. Page backgrounds stay light (cream/card); orange is only ever
+// paired with ink text, never white.
 
 export const colors = {
-  brand: {
-    50: "#eef6ff",
-    100: "#d9eaff",
-    500: "#2f6df6",
-    600: "#1f57d6",
-    700: "#1a46ad",
-  },
-  surface: {
-    base: "#ffffff",
-    muted: "#f5f6f8",
-    inverted: "#0c1322",
-  },
-  text: {
-    primary: "#0c1322",
-    secondary: "#4a5568",
-    inverted: "#ffffff",
-  },
-} as const;
-
-export const spacing = {
-  xs: "0.25rem",
-  sm: "0.5rem",
-  md: "1rem",
-  lg: "1.5rem",
-  xl: "2.5rem",
+  cream: "#FBF6EE", // page background
+  card: "#FFFFFF", // card / surface
+  primary: "#E2693E", // orange (buttons, accents) - always with ink text
+  primaryDark: "#C9572F", // orange hover
+  secondary: "#2D6A4F", // green accent
+  success: "#3D8060", // success accent
+  ink: "#2A2521", // primary text, and the text color used on orange
+  muted: "#7A6E68", // muted text - large sizes only (fails AA at body size)
+  mutedDark: "#5C534D", // muted text safe for body copy (passes AA on cream)
+  divider: "#ECE4D8", // hairlines, borders, progress track
+  error: "#8C3A1B", // form error text (dark, readable on cream)
 } as const;
 
 export const radius = {
-  sm: "0.375rem",
-  md: "0.5rem",
-  lg: "0.75rem",
+  sm: "0.5rem",
+  md: "0.75rem",
+  lg: "1rem",
   full: "9999px",
 } as const;
 
 export const fontFamily = {
-  sans: ["Inter", "system-ui", "sans-serif"],
+  // Fraunces for headlines, Satoshi for UI and body.
+  display: ["Fraunces", "Georgia", "serif"],
+  sans: ["Satoshi", "system-ui", "sans-serif"],
 } as const;

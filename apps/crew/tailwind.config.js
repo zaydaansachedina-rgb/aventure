@@ -1,4 +1,5 @@
 /** @type {import('tailwindcss').Config} */
+// Golden Hour theme. Keep in sync with packages/shared/src/design/tokens.ts.
 export default {
   content: [
     "./index.html",
@@ -8,26 +9,25 @@ export default {
   theme: {
     extend: {
       colors: {
-        brand: {
-          50: "#eef6ff",
-          100: "#d9eaff",
-          500: "#2f6df6",
-          600: "#1f57d6",
-          700: "#1a46ad",
+        cream: "#FBF6EE",
+        card: "#FFFFFF",
+        primary: {
+          DEFAULT: "#E2693E",
+          dark: "#C9572F",
         },
-        surface: {
-          base: "#ffffff",
-          muted: "#f5f6f8",
-          inverted: "#0c1322",
+        secondary: "#2D6A4F",
+        success: "#3D8060",
+        ink: "#2A2521",
+        muted: {
+          DEFAULT: "#7A6E68",
+          dark: "#5C534D",
         },
-        text: {
-          primary: "#0c1322",
-          secondary: "#4a5568",
-          inverted: "#ffffff",
-        },
+        divider: "#ECE4D8",
+        error: "#8C3A1B",
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
+        display: ["Fraunces", "Georgia", "serif"],
+        sans: ["Satoshi", "system-ui", "sans-serif"],
       },
     },
   },
