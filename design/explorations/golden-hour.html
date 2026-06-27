@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aventure — Golden Hour (final palette)</title>
+<style>
+  @import url('https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap');
+
+  :root{
+    --bg:#FBF6EE;        /* BG primary  */
+    --card:#FFFFFF;      /* BG card     */
+    --primary:#E2693E;   /* CTAs        */
+    --secondary:#2D6A4F; /* nav/headers */
+    --success:#3D8060;   /* paid/confirmed */
+    --ink:#2A2521;       /* text + CTA text */
+    --muted:#7A6E68;     /* labels      */
+    --divider:#ECE4D8;   /* borders     */
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'Satoshi','Inter',system-ui,sans-serif;background:#15140f;color:#F5F0E8;-webkit-font-smoothing:antialiased;padding:46px 24px 90px;}
+  .screen,.screen *{font-family:'Satoshi','Inter',system-ui,sans-serif;}
+  .screen .h-lg{font-family:'Fraunces',serif;}
+  .wrap{max-width:1180px;margin:0 auto;}
+  header.page{text-align:center;margin-bottom:10px;}
+  header.page .logo{font-size:12px;letter-spacing:.42em;text-transform:uppercase;color:var(--secondary);font-weight:700;}
+  header.page h1{font-family:'Fraunces',serif;font-size:40px;font-weight:600;margin:10px 0 6px;letter-spacing:-.01em;}
+  header.page p{color:#9a958a;font-size:14.5px;max-width:600px;margin:0 auto;line-height:1.55;}
+
+  /* swatches */
+  .swatches{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin:28px auto 8px;max-width:1000px;}
+  .sw{border-radius:11px;overflow:hidden;width:122px;border:1px solid #2a2823;}
+  .sw .chip{height:46px;}
+  .sw .meta{padding:6px 9px;background:#1d1c17;}
+  .sw .meta .role{font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;color:#8d887d;}
+  .sw .meta .hex{font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px;}
+  .a11y{text-align:center;color:#6f6b61;font-size:12px;margin:14px auto 50px;max-width:760px;line-height:1.7;}
+  .a11y b{color:#a39e92;}
+
+  /* phones */
+  .phones{display:flex;gap:24px;flex-wrap:wrap;justify-content:center;}
+  .phone{width:250px;height:516px;border-radius:42px;padding:11px;background:#0c0b08;box-shadow:0 0 0 2px #2c2a24,0 30px 60px -20px rgba(0,0,0,.8);flex:0 0 auto;}
+  .screen{width:100%;height:100%;border-radius:32px;overflow:hidden;position:relative;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);}
+  .statusbar{display:flex;justify-content:space-between;align-items:center;padding:13px 20px 4px;font-size:11px;font-weight:600;}
+  .statusbar .dots{display:flex;gap:4px;align-items:center;}
+  .statusbar .dots span{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.85;}
+  .scaption{text-align:center;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#6f6b61;margin-top:12px;}
+
+  .pad{padding:14px 18px;flex:1;display:flex;flex-direction:column;}
+  .kicker{font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;font-weight:700;color:var(--secondary);}
+  .h-lg{font-family:'Fraunces',serif;font-size:25px;line-height:1.07;font-weight:600;letter-spacing:-.01em;}
+  .h-md{font-size:17px;font-weight:700;letter-spacing:-.01em;}
+  .small{font-size:11.5px;line-height:1.45;color:var(--muted);}
+  .card{background:var(--card);border-radius:18px;padding:13px;box-shadow:0 2px 10px rgba(42,37,33,.06);}
+  .avatars{display:flex;}
+  .avatars i{width:30px;height:30px;border-radius:50%;margin-left:-9px;border:2px solid #fff;font-style:normal;font-size:13px;display:flex;align-items:center;justify-content:center;color:#fff;}
+  .avatars i:first-child{margin-left:0;}
+  .btn{border-radius:999px;text-align:center;padding:13px;font-weight:600;font-size:14px;margin-top:auto;background:var(--primary);color:var(--ink);}
+  .btn.dark{background:var(--ink);color:#fff;}
+  .btn.green{background:var(--secondary);color:#fff;}
+  .miniChip{font-size:10px;padding:5px 9px;border-radius:999px;font-weight:600;display:inline-block;}
+  .progress{height:8px;border-radius:999px;overflow:hidden;background:var(--divider);}
+  .progress>i{display:block;height:100%;border-radius:999px;background:var(--primary);}
+  .dump{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .dump .pic{border-radius:13px;aspect-ratio:3/4;display:flex;align-items:flex-end;padding:7px;font-size:9px;font-weight:600;color:#fff;}
+  .reveal{flex:1;border-radius:22px;position:relative;overflow:hidden;display:flex;align-items:flex-end;}
+  .reveal .grad{position:absolute;inset:0;background:linear-gradient(to top,rgba(42,37,33,.82),rgba(201,84,44,.28) 45%,rgba(42,37,33,.10) 75%);}
+  .reveal .cap{position:relative;padding:15px;color:#fff;}
+  .reveal .cap .h-lg,.reveal .cap .kicker{text-shadow:0 1px 12px rgba(0,0,0,.35);}
+  .photo{background-size:cover;background-position:center;}
+  .dump .pic{position:relative;text-shadow:0 1px 8px rgba(0,0,0,.55);}
+  .dump .pic::after{content:"";position:absolute;inset:0;border-radius:13px;background:linear-gradient(to top,rgba(42,37,33,.45),transparent 55%);}
+  .dump .pic span{position:relative;z-index:1;}
+  .confetti{position:absolute;width:7px;height:11px;border-radius:2px;}
+  .selrow{display:flex;gap:10px;align-items:center;padding:11px;border-radius:16px;background:var(--card);border:1.5px solid var(--divider);margin-bottom:9px;}
+  .selrow.on{border-color:var(--success);}
+  .selrow .badge{margin-left:auto;width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;background:var(--success);}
+  .selrow .badge.off{background:transparent;border:1.5px solid var(--divider);}
+  .selrow .ic{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;}
+  footer{text-align:center;color:#5a564c;font-size:12px;margin-top:42px;line-height:1.7;}
+  footer b{color:#8d887d;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="page">
+    <div class="logo">Aventure</div>
+    <h1>Golden Hour — final palette</h1>
+    <p>Your exact values, validated against Refero references and applied across the core flow. CTA buttons use dark ink text on terracotta (the accessible, on-trend choice); green carries paid &amp; confirmed states.</p>
+  </header>
+
+  <div class="swatches">
+    <div class="sw"><div class="chip" style="background:#FBF6EE"></div><div class="meta"><div class="role">BG primary</div><div class="hex">#FBF6EE</div></div></div>
+    <div class="sw"><div class="chip" style="background:#FFFFFF"></div><div class="meta"><div class="role">BG card</div><div class="hex">#FFFFFF</div></div></div>
+    <div class="sw"><div class="chip" style="background:#E2693E"></div><div class="meta"><div class="role">Primary</div><div class="hex">#E2693E</div></div></div>
+    <div class="sw"><div class="chip" style="background:#2D6A4F"></div><div class="meta"><div class="role">Secondary</div><div class="hex">#2D6A4F</div></div></div>
+    <div class="sw"><div class="chip" style="background:#3D8060"></div><div class="meta"><div class="role">Success</div><div class="hex">#3D8060</div></div></div>
+    <div class="sw"><div class="chip" style="background:#2A2521"></div><div class="meta"><div class="role">Text / CTA text</div><div class="hex">#2A2521</div></div></div>
+    <div class="sw"><div class="chip" style="background:#7A6E68"></div><div class="meta"><div class="role">Muted</div><div class="hex">#7A6E68</div></div></div>
+    <div class="sw"><div class="chip" style="background:#ECE4D8"></div><div class="meta"><div class="role">Divider</div><div class="hex">#ECE4D8</div></div></div>
+  </div>
+  <div class="a11y">
+    <b>Contrast:</b> ink on cream <b>14.2:1</b> (AAA) · muted on cream <b>4.6:1</b> (AA) · ink on terracotta CTA <b>4.6:1</b> (AA) · white on green <b>6.4:1</b> (AA) · white on success <b>4.7:1</b> (AA)
+  </div>
+
+  <div class="phones">
+
+    <!-- 1 · CREW HUB -->
+    <div class="phone"><div class="screen">
+      <div class="statusbar"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+      <div class="pad">
+        <div class="kicker">Your crew</div>
+        <div class="h-lg" style="margin:4px 0 12px">The Saturday<br>Squad</div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="avatars"><i style="background:#E2693E">R</i><i style="background:#2D6A4F">M</i><i style="background:#3D8060">J</i><i style="background:#ECE4D8;color:#2A2521">+2</i></div>
+            <span class="miniChip" style="background:rgba(61,128,96,.14);color:#3D8060">5 ready</span>
+          </div>
+          <div class="small" style="margin-top:11px">Next sidequest drops in</div>
+          <div class="h-md" style="margin-top:2px">2h 14m</div>
+        </div>
+        <div class="card" style="margin-top:10px">
+          <div class="small">Tonight's vibe</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+            <span class="miniChip" style="background:rgba(226,105,62,.14);color:#E2693E">Outdoors</span>
+            <span class="miniChip" style="background:var(--bg);border:1px solid var(--divider)">Cheap eats</span>
+            <span class="miniChip" style="background:var(--bg);border:1px solid var(--divider)">Chaotic good</span>
+          </div>
+        </div>
+        <div class="btn">Start a sidequest</div>
+      </div></div>
+      <div class="scaption">Crew hub</div>
+    </div>
+
+    <!-- 2 · PICK A VIBE (Fable-validated selection w/ green checks) -->
+    <div class="phone"><div class="screen">
+      <div class="statusbar"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+      <div class="pad">
+        <div class="kicker">Build the quest</div>
+        <div class="h-lg" style="margin:4px 0 14px">What's the<br>energy?</div>
+        <div class="selrow on"><span class="ic" style="background:rgba(226,105,62,.14)">🌅</span><div><div style="font-weight:700;font-size:13px">Golden hour outdoors</div><div class="small">parks, water, rooftops</div></div><span class="badge">✓</span></div>
+        <div class="selrow on"><span class="ic" style="background:rgba(61,128,96,.14)">🌮</span><div><div style="font-weight:700;font-size:13px">Eat our way around</div><div class="small">cheap &amp; delicious</div></div><span class="badge">✓</span></div>
+        <div class="selrow"><span class="ic" style="background:var(--bg)">🎲</span><div><div style="font-weight:700;font-size:13px">Total wildcard</div><div class="small">surprise the crew</div></div><span class="badge off"></span></div>
+        <div class="btn">Lock in the vibe</div>
+      </div></div>
+      <div class="scaption">Pick a vibe</div>
+    </div>
+
+    <!-- 3 · WAITING ROOM (escrow) -->
+    <div class="phone"><div class="screen">
+      <div class="statusbar"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+      <div class="pad" style="justify-content:center;text-align:center">
+        <div class="kicker" style="color:var(--primary)">Waiting room</div>
+        <div class="h-lg" style="margin:8px 0 6px">Lock it in</div>
+        <div class="small" style="margin-bottom:22px">3 of 5 crew have paid in · held in escrow</div>
+        <div class="progress"><i style="width:60%"></i></div>
+        <div style="display:flex;justify-content:center;gap:9px;margin-top:26px">
+          <i style="width:34px;height:34px;border-radius:50%;background:#3D8060;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px">✓</i>
+          <i style="width:34px;height:34px;border-radius:50%;background:#3D8060;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px">✓</i>
+          <i style="width:34px;height:34px;border-radius:50%;background:#3D8060;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px">✓</i>
+          <i style="width:34px;height:34px;border-radius:50%;background:#fff;border:2px solid var(--divider);color:var(--muted);display:flex;align-items:center;justify-content:center;font-size:13px">M</i>
+          <i style="width:34px;height:34px;border-radius:50%;background:#fff;border:2px solid var(--divider);color:var(--muted);display:flex;align-items:center;justify-content:center;font-size:13px">J</i>
+        </div>
+        <div class="btn">Pay in · $18</div>
+      </div></div>
+      <div class="scaption">Waiting room (escrow)</div>
+    </div>
+
+    <!-- 4 · QUEST REVEAL hero -->
+    <div class="phone"><div class="screen">
+      <div class="statusbar" style="color:#fff;position:absolute;left:0;right:0;z-index:2"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+      <div class="pad" style="padding:10px">
+        <div class="reveal photo" style="background-image:url('https://picsum.photos/seed/kayaksunset/500/700')">
+          <div class="grad"></div>
+          <div class="cap">
+            <div class="kicker" style="color:#FBF6EE;opacity:.85">Your quest is revealed</div>
+            <div class="h-lg" style="color:#fff;margin-top:6px">Sunset kayak<br>+ taco crawl</div>
+            <div style="font-size:11.5px;line-height:1.5;margin-top:8px;opacity:.92">Toronto Islands · 6:30 PM<br>booked &amp; paid ✓</div>
+          </div>
+        </div>
+        <div class="btn">We're in →</div>
+      </div></div>
+      <div class="scaption">Quest reveal (hero)</div>
+    </div>
+
+    <!-- 5 · CONFIRMED success (Foodvisor/Givingli validated) -->
+    <div class="phone"><div class="screen">
+      <div class="statusbar"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+      <!-- confetti -->
+      <div class="confetti" style="background:#E2693E;top:70px;left:46px;transform:rotate(20deg)"></div>
+      <div class="confetti" style="background:#2D6A4F;top:96px;right:54px;transform:rotate(-30deg)"></div>
+      <div class="confetti" style="background:#3D8060;top:150px;left:70px;transform:rotate(45deg)"></div>
+      <div class="confetti" style="background:#E2693E;top:200px;right:64px;transform:rotate(-12deg)"></div>
+      <div class="confetti" style="background:#2D6A4F;top:130px;left:160px;transform:rotate(60deg)"></div>
+      <div class="pad" style="justify-content:center;text-align:center">
+        <div style="width:78px;height:78px;border-radius:50%;background:var(--success);display:flex;align-items:center;justify-content:center;margin:0 auto 20px">
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+        </div>
+        <div class="h-lg" style="margin-bottom:8px">You're locked in!</div>
+        <div class="small" style="max-width:180px;margin:0 auto">Payment's in escrow and your spot is booked. See the crew Saturday. 🌅</div>
+        <div class="btn green">Add to calendar</div>
+      </div></div>
+      <div class="scaption">Quest confirmed</div>
+    </div>
+
+    <!-- 6 · PHOTO DUMP -->
+    <div class="phone"><div class="screen">
+      <div class="statusbar"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+      <div class="pad">
+        <div class="kicker">After the quest</div>
+        <div class="h-lg" style="margin:4px 0 12px">The photo dump</div>
+        <div class="dump">
+          <div class="pic photo" style="background-image:url('https://picsum.photos/seed/sunsetlake/300/400');transform:rotate(-2deg)"><span>island sunset</span></div>
+          <div class="pic photo" style="background-image:url('https://picsum.photos/seed/kayakwater/300/400');transform:rotate(1.5deg)"><span>kayak crew</span></div>
+          <div class="pic photo" style="background-image:url('https://picsum.photos/seed/streetfood/300/400');transform:rotate(1deg)"><span>taco #3</span></div>
+          <div class="pic photo" style="background-image:url('https://picsum.photos/seed/friendsoutside/300/400');transform:rotate(-1.5deg)"><span>the gang</span></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px;align-items:center">
+          <span class="miniChip" style="background:rgba(226,105,62,.14);color:#E2693E">♥ 24</span>
+          <span class="miniChip" style="background:var(--card);border:1px solid var(--divider)">💬 Tag crew</span>
+        </div>
+        <div class="btn">Add 12 photos</div>
+      </div></div>
+      <div class="scaption">Photo dump</div>
+    </div>
+
+  </div>
+
+  <footer>
+    Validated against Refero: <b>Kindsight</b> (cream+olive+terracotta), <b>Arva</b> (forest green + parchment),
+    <b>Monte</b> (terracotta+cream), <b>Replit / Getharvest / Monarch</b> (cream + orange CTA),
+    <b>Fable</b> (warm-beige crew selection + green checks), <b>Foodvisor / Givingli</b> (green confirm + confetti).
+  </footer>
+</div>
+</body>
+</html>

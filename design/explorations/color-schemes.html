@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aventure — 4 Light-Mode Color Schemes</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap');
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family:'Inter',system-ui,sans-serif;
+    background:#15140f;
+    color:#F5F0E8;
+    -webkit-font-smoothing:antialiased;
+    padding:48px 24px 96px;
+  }
+  .wrap { max-width:1240px; margin:0 auto; }
+
+  header.page { text-align:center; margin-bottom:8px; }
+  header.page .logo { font-size:13px; letter-spacing:.42em; text-transform:uppercase; color:#2D6A4F; font-weight:700; }
+  header.page h1 { font-family:'Fraunces',serif; font-size:42px; font-weight:600; margin:10px 0 6px; letter-spacing:-.01em; }
+  header.page p { color:#9a958a; font-size:15px; max-width:560px; margin:0 auto; line-height:1.5; }
+  .legend { text-align:center; color:#6f6b61; font-size:12.5px; margin:22px auto 56px; }
+
+  /* scheme block */
+  .scheme { margin-bottom:80px; }
+  .scheme-head { display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; margin-bottom:6px; }
+  .scheme-head .num { font-family:'Fraunces',serif; font-size:22px; color:#5a564c; }
+  .scheme-head h2 { font-family:'Fraunces',serif; font-size:30px; font-weight:600; letter-spacing:-.01em; }
+  .scheme-head .tag { font-size:11px; letter-spacing:.16em; text-transform:uppercase; padding:4px 10px; border-radius:999px; border:1px solid #34322b; color:#a39e92; }
+  .scheme-vibe { color:#9a958a; font-size:14.5px; max-width:760px; line-height:1.55; margin-bottom:22px; }
+
+  /* swatches */
+  .swatches { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:30px; }
+  .sw { border-radius:12px; overflow:hidden; width:128px; border:1px solid #2a2823; }
+  .sw .chip { height:54px; }
+  .sw .meta { padding:7px 9px; background:#1d1c17; }
+  .sw .meta .role { font-size:10px; letter-spacing:.04em; text-transform:uppercase; color:#8d887d; }
+  .sw .meta .hex { font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; margin-top:2px; }
+
+  /* phones row */
+  .phones { display:flex; gap:26px; flex-wrap:wrap; }
+  .phone {
+    width:248px; height:512px; border-radius:42px; padding:11px;
+    background:#0c0b08; box-shadow:0 0 0 2px #2c2a24, 0 30px 60px -20px rgba(0,0,0,.8);
+    flex:0 0 auto;
+  }
+  .screen { width:100%; height:100%; border-radius:32px; overflow:hidden; position:relative; display:flex; flex-direction:column; }
+  .statusbar { display:flex; justify-content:space-between; align-items:center; padding:13px 20px 4px; font-size:11px; font-weight:600; }
+  .statusbar .dots { display:flex; gap:4px; align-items:center; }
+  .statusbar .dots span { width:5px; height:5px; border-radius:50%; background:currentColor; opacity:.85; }
+  .scaption { text-align:center; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:#6f6b61; margin-top:12px; }
+
+  /* generic in-screen pieces */
+  .pad { padding:14px 18px; flex:1; display:flex; flex-direction:column; }
+  .kicker { font-size:9.5px; letter-spacing:.18em; text-transform:uppercase; font-weight:700; }
+  .h-lg { font-family:'Fraunces',serif; font-size:25px; line-height:1.08; font-weight:600; letter-spacing:-.01em; }
+  .h-md { font-size:17px; font-weight:700; letter-spacing:-.01em; }
+  .small { font-size:11.5px; line-height:1.45; }
+  .card { border-radius:18px; padding:12px 13px; }
+  .avatars { display:flex; }
+  .avatars i { width:30px; height:30px; border-radius:50%; display:inline-block; margin-left:-9px; border:2px solid #fff; font-style:normal; font-size:14px; display:flex; align-items:center; justify-content:center; }
+  .avatars i:first-child { margin-left:0; }
+  .btn { border-radius:999px; text-align:center; padding:13px; font-weight:600; font-size:14px; margin-top:auto; }
+  .progress { height:8px; border-radius:999px; overflow:hidden; }
+  .progress > i { display:block; height:100%; border-radius:999px; }
+  .check { width:62px; height:62px; border-radius:50%; display:flex; align-items:center; justify-content:center; margin:0 auto; }
+  .check svg { width:30px; height:30px; }
+  .chiprow { display:flex; gap:6px; flex-wrap:wrap; }
+  .miniChip { font-size:10px; padding:5px 9px; border-radius:999px; font-weight:600; }
+  .reveal-photo { flex:1; border-radius:22px; position:relative; overflow:hidden; display:flex; align-items:flex-end; }
+  .reveal-photo .grad { position:absolute; inset:0; }
+  .reveal-photo .cap { position:relative; padding:14px; }
+  .dump { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .dump .pic { border-radius:12px; aspect-ratio:3/4; display:flex; align-items:flex-end; padding:7px; font-size:9px; font-weight:600; }
+  .confetti { position:absolute; width:7px; height:11px; border-radius:2px; }
+  footer { text-align:center; color:#5a564c; font-size:12px; margin-top:40px; }
+  footer b { color:#8d887d; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="page">
+    <div class="logo">Aventure</div>
+    <h1>Four Light-Mode Color Schemes</h1>
+    <p>Each scheme shown on real app surfaces — crew hub, waiting room, the quest reveal, and the post-quest photo dump. Same brand as the dark landing page, light side of the coin.</p>
+  </header>
+  <div class="legend">Swatches list exact hex • Phone mockups use the live values • Mock data only</div>
+
+  <!-- ============ SCHEME 1 : GOLDEN HOUR ============ -->
+  <section class="scheme">
+    <div class="scheme-head">
+      <span class="num">01</span><h2>Golden Hour</h2><span class="tag">Warm · earthy · terracotta</span>
+    </div>
+    <p class="scheme-vibe">Late-afternoon sun on a trail, the moment plans actually happen. Warm-linen base inherited from the landing page, forest-green thread, terracotta as the energy.</p>
+    <div class="swatches">
+      <div class="sw"><div class="chip" style="background:#FBF6EE"></div><div class="meta"><div class="role">BG primary</div><div class="hex">#FBF6EE</div></div></div>
+      <div class="sw"><div class="chip" style="background:#FFFFFF"></div><div class="meta"><div class="role">BG card</div><div class="hex">#FFFFFF</div></div></div>
+      <div class="sw"><div class="chip" style="background:#E2693E"></div><div class="meta"><div class="role">Primary</div><div class="hex">#E2693E</div></div></div>
+      <div class="sw"><div class="chip" style="background:#2D6A4F"></div><div class="meta"><div class="role">Secondary</div><div class="hex">#2D6A4F</div></div></div>
+      <div class="sw"><div class="chip" style="background:#4C9A6E"></div><div class="meta"><div class="role">Success</div><div class="hex">#4C9A6E</div></div></div>
+      <div class="sw"><div class="chip" style="background:#2A2521"></div><div class="meta"><div class="role">Text</div><div class="hex">#2A2521</div></div></div>
+      <div class="sw"><div class="chip" style="background:#ECE4D8"></div><div class="meta"><div class="role">Divider</div><div class="hex">#ECE4D8</div></div></div>
+    </div>
+    <div class="phones">
+      <!-- crew hub -->
+      <div class="phone"><div class="screen" style="background:#FBF6EE;color:#2A2521">
+        <div class="statusbar" style="color:#2A2521"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+        <div class="pad">
+          <div class="kicker" style="color:#2D6A4F">Your crew</div>
+          <div class="h-lg" style="margin:3px 0 12px">The Saturday<br>Squad</div>
+          <div class="card" style="background:#FFFFFF;box-shadow:0 2px 10px rgba(42,37,33,.06)">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div class="avatars"><i style="background:#E2693E;color:#fff">R</i><i style="background:#2D6A4F;color:#fff">M</i><i style="background:#4C9A6E;color:#fff">J</i><i style="background:#ECE4D8;color:#2A2521">+2</i></div>
+              <span class="miniChip" style="background:#2D6A4F1a;color:#2D6A4F">5 ready</span>
+            </div>
+            <div class="small" style="color:#7C7268;margin-top:10px">Next sidequest drops in</div>
+            <div class="h-md" style="margin-top:2px">2h 14m</div>
+          </div>
+          <div class="card" style="background:#FFFFFF;margin-top:10px;box-shadow:0 2px 10px rgba(42,37,33,.06)">
+            <div class="small" style="color:#7C7268">Vibe for tonight</div>
+            <div class="chiprow" style="margin-top:8px">
+              <span class="miniChip" style="background:#E2693E1a;color:#E2693E">Outdoors</span>
+              <span class="miniChip" style="background:#FBF6EE;border:1px solid #ECE4D8;color:#2A2521">Cheap eats</span>
+              <span class="miniChip" style="background:#FBF6EE;border:1px solid #ECE4D8;color:#2A2521">Chaotic</span>
+            </div>
+          </div>
+          <div class="btn" style="background:#E2693E;color:#fff">Start a sidequest</div>
+        </div></div>
+        <div class="scaption">Crew hub</div>
+      </div>
+      <!-- waiting room -->
+      <div class="phone"><div class="screen" style="background:#FBF6EE;color:#2A2521">
+        <div class="statusbar" style="color:#2A2521"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+        <div class="pad" style="justify-content:center;text-align:center">
+          <div class="kicker" style="color:#E2693E">Waiting room</div>
+          <div class="h-lg" style="margin:8px 0 6px">Lock it in</div>
+          <div class="small" style="color:#7C7268;margin-bottom:22px">3 of 5 crew have paid in</div>
+          <div class="progress" style="background:#ECE4D8"><i style="background:#E2693E;width:60%"></i></div>
+          <div style="display:flex;justify-content:center;gap:10px;margin-top:26px">
+            <i style="width:34px;height:34px;border-radius:50%;background:#4C9A6E;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px">✓</i>
+            <i style="width:34px;height:34px;border-radius:50%;background:#4C9A6E;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px">✓</i>
+            <i style="width:34px;height:34px;border-radius:50%;background:#4C9A6E;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px">✓</i>
+            <i style="width:34px;height:34px;border-radius:50%;background:#fff;border:2px solid #ECE4D8;color:#7C7268;display:flex;align-items:center;justify-content:center;font-size:13px">M</i>
+            <i style="width:34px;height:34px;border-radius:50%;background:#fff;border:2px solid #ECE4D8;color:#7C7268;display:flex;align-items:center;justify-content:center;font-size:13px">J</i>
+          </div>
+          <div class="btn" style="background:#2D6A4F;color:#fff">Pay in · $18</div>
+        </div></div>
+        <div class="scaption">Waiting room</div>
+      </div>
+      <!-- quest reveal -->
+      <div class="phone"><div class="screen" style="background:#FBF6EE">
+        <div class="statusbar" style="color:#fff;position:absolute;left:0;right:0;z-index:2"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+        <div class="pad" style="padding:10px">
+          <div class="reveal-photo" style="background:linear-gradient(135deg,#E2693E,#c9542c 55%,#2D6A4F)">
+            <div class="grad" style="background:linear-gradient(to top,rgba(42,37,33,.72),transparent 60%)"></div>
+            <div class="cap" style="color:#fff">
+              <div class="kicker" style="color:#FBF6EE;opacity:.85">Your quest is revealed</div>
+              <div class="h-lg" style="color:#fff;margin-top:6px">Sunset kayak<br>+ taco crawl</div>
+              <div class="small" style="margin-top:8px;opacity:.92">Toronto Islands · 6:30 PM · booked & paid ✓</div>
+            </div>
+          </div>
+          <div class="btn" style="background:#E2693E;color:#fff">We're in →</div>
+        </div></div>
+        <div class="scaption">Quest reveal (hero)</div>
+      </div>
+      <!-- photo dump -->
+      <div class="phone"><div class="screen" style="background:#FBF6EE;color:#2A2521">
+        <div class="statusbar" style="color:#2A2521"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+        <div class="pad">
+          <div class="kicker" style="color:#2D6A4F">After the quest</div>
+          <div class="h-lg" style="margin:3px 0 12px">The photo dump</div>
+          <div class="dump">
+            <div class="pic" style="background:linear-gradient(160deg,#E2693E,#c9542c);color:#fff;transform:rotate(-2deg)">island sunset</div>
+            <div class="pic" style="background:linear-gradient(160deg,#2D6A4F,#4C9A6E);color:#fff;transform:rotate(1.5deg)">kayak crew</div>
+            <div class="pic" style="background:linear-gradient(160deg,#4C9A6E,#2D6A4F);color:#fff;transform:rotate(1deg)">taco #3</div>
+            <div class="pic" style="background:linear-gradient(160deg,#c9542c,#E2693E);color:#fff;transform:rotate(-1.5deg)">the gang</div>
+          </div>
+          <div class="btn" style="background:#2D6A4F;color:#fff">Add 12 photos</div>
+        </div></div>
+        <div class="scaption">Photo dump</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SCHEME 2 : OPEN AIR ============ -->
+  <section class="scheme">
+    <div class="scheme-head">
+      <span class="num">02</span><h2>Open Air</h2><span class="tag">Cool · sky · sage · seafoam</span>
+    </div>
+    <p class="scheme-vibe">First breath of morning outside — sky, water, sage. Calm and refreshing; the reset of leaving the group chat for the real world. Pine-teal leads, sky stays decorative.</p>
+    <div class="swatches">
+      <div class="sw"><div class="chip" style="background:#F2F6F4"></div><div class="meta"><div class="role">BG primary</div><div class="hex">#F2F6F4</div></div></div>
+      <div class="sw"><div class="chip" style="background:#FFFFFF"></div><div class="meta"><div class="role">BG card</div><div class="hex">#FFFFFF</div></div></div>
+      <div class="sw"><div class="chip" style="background:#0F8A7E"></div><div class="meta"><div class="role">Primary</div><div class="hex">#0F8A7E</div></div></div>
+      <div class="sw"><div class="chip" style="background:#7FB8D9"></div><div class="meta"><div class="role">Secondary</div><div class="hex">#7FB8D9</div></div></div>
+      <div class="sw"><div class="chip" style="background:#34B27B"></div><div class="meta"><div class="role">Success</div><div class="hex">#34B27B</div></div></div>
+      <div class="sw"><div class="chip" style="background:#14302C"></div><div class="meta"><div class="role">Text</div><div class="hex">#14302C</div></div></div>
+      <div class="sw"><div class="chip" style="background:#DCE8E3"></div><div class="meta"><div class="role">Divider</div><div class="hex">#DCE8E3</div></div></div>
+    </div>
+    <div class="phones">
+      <div class="phone"><div class="screen" style="background:#F2F6F4;color:#14302C">
+        <div class="statusbar" style="color:#14302C"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+        <div class="pad">
+          <div class="kicker" style="color:#0F8A7E">Your crew</div>
+          <div class="h-lg" style="margin:3px 0 12px">The Saturday<br>Squad</div>
+          <div class="card" style="background:#FFFFFF;box-shadow:0 2px 10px rgba(20,48,44,.06)">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div class="avatars"><i style="background:#0F8A7E;color:#fff">R</i><i style="background:#7FB8D9;color:#14302C">M</i><i style="background:#34B27B;color:#fff">J</i><i style="background:#DCE8E3;color:#14302C">+2</i></div>
+              <span class="miniChip" style="background:#0F8A7E1a;color:#0F8A7E">5 ready</span>
+            </div>
+            <div class="small" style="color:#5E726E;margin-top:10px">Next sidequest drops in</div>
+            <div class="h-md" style="margin-top:2px">2h 14m</div>
+          </div>
+          <div class="card" style="background:#FFFFFF;margin-top:10px;box-shadow:0 2px 10px rgba(20,48,44,.06)">
+            <div class="small" style="color:#5E726E">Vibe for tonight</div>
+            <div class="chiprow" style="margin-top:8px">
+              <span class="miniChip" style="background:#7FB8D933;color:#14302C">Outdoors</span>
+              <span class="miniChip" style="background:#F2F6F4;border:1px solid #DCE8E3;color:#14302C">Cheap eats</span>
+              <span class="miniChip" style="background:#F2F6F4;border:1px solid #DCE8E3;color:#14302C">Chill</span>
+            </div>
+          </div>
+          <div class="btn" style="background:#0F8A7E;color:#fff">Start a sidequest</div>
+        </div></div>
+        <div class="scaption">Crew hub</div>
+      </div>
+      <div class="phone"><div class="screen" style="background:#F2F6F4;color:#14302C">
+        <div class="statusbar" style="color:#14302C"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+        <div class="pad" style="justify-content:center;text-align:center">
+          <div class="kicker" style="color:#0F8A7E">Waiting room</div>
+          <div class="h-lg" style="margin:8px 0 6px">Lock it in</div>
+          <div class="small" style="color:#5E726E;margin-bottom:22px">3 of 5 crew have paid in</div>
+          <div class="progress" style="background:#DCE8E3"><i style="background:#7FB8D9;width:60%"></i></div>
+          <div style="display:flex;justify-content:center;gap:10px;margin-top:26px">
+            <i style="width:34px;height:34px;border-radius:50%;background:#34B27B;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px">✓</i>
+            <i style="width:34px;height:34px;border-radius:50%;background:#34B27B;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px">✓</i>
+            <i style="width:34px;height:34px;border-radius:50%;background:#34B27B;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px">✓</i>
+            <i style="width:34px;height:34px;border-radius:50%;background:#fff;border:2px solid #DCE8E3;color:#5E726E;display:flex;align-items:center;justify-content:center;font-size:13px">M</i>
+            <i style="width:34px;height:34px;border-radius:50%;background:#fff;border:2px solid #DCE8E3;color:#5E726E;display:flex;align-items:center;justify-content:center;font-size:13px">J</i>
+          </div>
+          <div class="btn" style="background:#0F8A7E;color:#fff">Pay in · $18</div>
+        </div></div>
+        <div class="scaption">Waiting room</div>
+      </div>
+      <div class="phone"><div class="screen" style="background:#F2F6F4">
+        <div class="statusbar" style="color:#fff;position:absolute;left:0;right:0;z-index:2"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+        <div class="pad" style="padding:10px">
+          <div class="reveal-photo" style="background:linear-gradient(135deg,#7FB8D9,#0F8A7E 60%,#14302C)">
+            <div class="grad" style="background:linear-gradient(to top,rgba(20,48,44,.72),transparent 60%)"></div>
+            <div class="cap" style="color:#fff">
+              <div class="kicker" style="color:#fff;opacity:.85">Your quest is revealed</div>
+              <div class="h-lg" style="color:#fff;margin-top:6px">Sunrise paddle<br>+ harbour brunch</div>
+              <div class="small" style="margin-top:8px;opacity:.92">Toronto Islands · 6:30 AM · booked & paid ✓</div>
+            </div>
+          </div>
+          <div class="btn" style="background:#0F8A7E;color:#fff">We're in →</div>
+        </div></div>
+        <div class="scaption">Quest reveal (hero)</div>
+      </div>
+      <div class="phone"><div class="screen" style="background:#F2F6F4;color:#14302C">
+        <div class="statusbar" style="color:#14302C"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+        <div class="pad">
+          <div class="kicker" style="color:#0F8A7E">After the quest</div>
+          <div class="h-lg" style="margin:3px 0 12px">The photo dump</div>
+          <div class="dump">
+            <div class="pic" style="background:linear-gradient(160deg,#7FB8D9,#0F8A7E);color:#fff;transform:rotate(-2deg)">harbour</div>
+            <div class="pic" style="background:linear-gradient(160deg,#0F8A7E,#14302C);color:#fff;transform:rotate(1.5deg)">paddle crew</div>
+            <div class="pic" style="background:linear-gradient(160deg,#34B27B,#0F8A7E);color:#fff;transform:rotate(1deg)">brunch</div>
+            <div class="pic" style="background:linear-gradient(160deg,#14302C,#7FB8D9);color:#fff;transform:rotate(-1.5deg)">the gang</div>
+          </div>
+          <div class="btn" style="background:#0F8A7E;color:#fff">Add 12 photos</div>
+        </div></div>
+        <div class="scaption">Photo dump</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SCHEME 3 : SIDEQUEST ============ -->
+  <section class="scheme">
+    <div class="scheme-head">
+      <span class="num">03</span><h2>Sidequest</h2><span class="tag">Bold · punchy · shareable</span>
+    </div>
+    <p class="scheme-vibe">The screenshot-and-send-to-the-group-chat color. High-voltage coral + electric grape on a warm near-white — built for the dramatic simultaneous reveal.</p>
+    <div class="swatches">
+      <div class="sw"><div class="chip" style="background:#FBFAF4"></div><div class="meta"><div class="role">BG primary</div><div class="hex">#FBFAF4</div></div></div>
+      <div class="sw"><div class="chip" style="background:#FFFFFF"></div><div class="meta"><div class="role">BG card</div><div class="hex">#FFFFFF</div></div></div>
+      <div class="sw"><div class="chip" style="background:#FF5733"></div><div class="meta"><div class="role">Primary</div><div class="hex">#FF5733</div></div></div>
+      <div class="sw"><div class="chip" style="background:#5B3DF5"></div><div class="meta"><div class="role">Secondary</div><div class="hex">#5B3DF5</div></div></div>
+      <div class="sw"><div class="chip" style="background:#1FB46A"></div><div class="meta"><div class="role">Success</div><div class="hex">#1FB46A</div></div></div>
+      <div class="sw"><div class="chip" style="background:#1A1A1A"></div><div class="meta"><div class="role">Text</div><div class="hex">#1A1A1A</div></div></div>
+      <div class="sw"><div class="chip" style="background:#EEEAE2"></div><div class="meta"><div class="role">Divider</div><div class="hex">#EEEAE2</div></div></div>
+    </div>
+    <div class="phones">
+      <div class="phone"><div class="screen" style="background:#FBFAF4;color:#1A1A1A">
+        <div class="statusbar" style="color:#1A1A1A"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+        <div class="pad">
+          <div class="kicker" style="color:#FF5733">Your crew</div>
+          <div class="h-lg" style="margin:3px 0 12px;font-weight:800">THE SATURDAY<br>SQUAD</div>
+          <div class="card" style="background:#FFFFFF;box-shadow:0 4px 14px rgba(26,26,26,.07)">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div class="avatars"><i style="background:#FF5733;color:#fff">R</i><i style="background:#5B3DF5;color:#fff">M</i><i style="background:#1FB46A;color:#fff">J</i><i style="background:#EEEAE2;color:#1A1A1A">+2</i></div>
+              <span class="miniChip" style="background:#5B3DF5;color:#fff">5 READY</span>
+            </div>
+            <div class="small" style="color:#6B6864;margin-top:10px">Next sidequest drops in</div>
+            <div class="h-md" style="margin-top:2px">2h 14m</div>
+          </div>
+          <div class="card" style="background:#FFFFFF;margin-top:10px;box-shadow:0 4px 14px rgba(26,26,26,.07)">
+            <div class="small" style="color:#6B6864">Vibe for tonight</div>
+            <div class="chiprow" style="margin-top:8px">
+              <span class="miniChip" style="background:#FF57331a;color:#FF5733">Outdoors</span>
+              <span class="miniChip" style="background:#5B3DF51a;color:#5B3DF5">Chaotic</span>
+              <span class="miniChip" style="background:#FBFAF4;border:1px solid #EEEAE2;color:#1A1A1A">Cheap</span>
+            </div>
+          </div>
+          <div class="btn" style="background:#FF5733;color:#fff;font-weight:700">Start a sidequest</div>
+        </div></div>
+        <div class="scaption">Crew hub</div>
+      </div>
+      <div class="phone"><div class="screen" style="background:#FBFAF4;color:#1A1A1A">
+        <div class="statusbar" style="color:#1A1A1A"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+        <div class="pad" style="justify-content:center;text-align:center">
+          <div class="kicker" style="color:#5B3DF5">Waiting room</div>
+          <div class="h-lg" style="margin:8px 0 6px;font-weight:800">LOCK IT IN</div>
+          <div class="small" style="color:#6B6864;margin-bottom:22px">3 of 5 crew have paid in</div>
+          <div class="progress" style="background:#EEEAE2"><i style="background:#FF5733;width:60%"></i></div>
+          <div style="display:flex;justify-content:center;gap:10px;margin-top:26px">
+            <i style="width:34px;height:34px;border-radius:50%;background:#1FB46A;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px">✓</i>
+            <i style="width:34px;height:34px;border-radius:50%;background:#1FB46A;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px">✓</i>
+            <i style="width:34px;height:34px;border-radius:50%;background:#1FB46A;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px">✓</i>
+            <i style="width:34px;height:34px;border-radius:50%;background:#fff;border:2px solid #EEEAE2;color:#6B6864;display:flex;align-items:center;justify-content:center;font-size:13px">M</i>
+            <i style="width:34px;height:34px;border-radius:50%;background:#fff;border:2px solid #EEEAE2;color:#6B6864;display:flex;align-items:center;justify-content:center;font-size:13px">J</i>
+          </div>
+          <div class="btn" style="background:#5B3DF5;color:#fff;font-weight:700">Pay in · $18</div>
+        </div></div>
+        <div class="scaption">Waiting room</div>
+      </div>
+      <div class="phone"><div class="screen" style="background:#FBFAF4;position:relative">
+        <div class="statusbar" style="color:#fff;position:absolute;left:0;right:0;z-index:3"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+        <!-- confetti -->
+        <div class="confetti" style="background:#1FB46A;top:60px;left:40px;transform:rotate(20deg);z-index:2"></div>
+        <div class="confetti" style="background:#5B3DF5;top:90px;right:50px;transform:rotate(-30deg);z-index:2"></div>
+        <div class="confetti" style="background:#FFD23F;top:140px;left:70px;transform:rotate(45deg);z-index:2"></div>
+        <div class="pad" style="padding:10px">
+          <div class="reveal-photo" style="background:linear-gradient(140deg,#FF5733,#FF5733 35%,#5B3DF5)">
+            <div class="grad" style="background:linear-gradient(to top,rgba(26,26,26,.6),transparent 55%)"></div>
+            <div class="cap" style="color:#fff">
+              <div class="kicker" style="color:#fff;opacity:.9">⚡ Quest revealed</div>
+              <div class="h-lg" style="color:#fff;margin-top:6px;font-weight:800">SUNSET KAYAK<br>+ TACO CRAWL</div>
+              <div class="small" style="margin-top:8px;opacity:.95">Toronto Islands · 6:30 PM · booked & paid ✓</div>
+            </div>
+          </div>
+          <div class="btn" style="background:#FF5733;color:#fff;font-weight:700">WE'RE IN →</div>
+        </div></div>
+        <div class="scaption">Quest reveal (hero)</div>
+      </div>
+      <div class="phone"><div class="screen" style="background:#FBFAF4;color:#1A1A1A">
+        <div class="statusbar" style="color:#1A1A1A"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+        <div class="pad">
+          <div class="kicker" style="color:#5B3DF5">After the quest</div>
+          <div class="h-lg" style="margin:3px 0 12px;font-weight:800">THE PHOTO DUMP</div>
+          <div class="dump">
+            <div class="pic" style="background:linear-gradient(160deg,#FF5733,#5B3DF5);color:#fff;transform:rotate(-2deg)">sunset</div>
+            <div class="pic" style="background:linear-gradient(160deg,#5B3DF5,#1FB46A);color:#fff;transform:rotate(1.5deg)">kayak crew</div>
+            <div class="pic" style="background:linear-gradient(160deg,#1FB46A,#FF5733);color:#fff;transform:rotate(1deg)">taco #3</div>
+            <div class="pic" style="background:linear-gradient(160deg,#5B3DF5,#FF5733);color:#fff;transform:rotate(-1.5deg)">the gang</div>
+          </div>
+          <div class="btn" style="background:#1A1A1A;color:#fff;font-weight:700">Add 12 photos</div>
+        </div></div>
+        <div class="scaption">Photo dump</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SCHEME 4 : QUIET COMPASS ============ -->
+  <section class="scheme">
+    <div class="scheme-head">
+      <span class="num">04</span><h2>Quiet Compass</h2><span class="tag">Minimal · refined · airy</span>
+    </div>
+    <p class="scheme-vibe">Premium and unhurried — the calm confidence of a brand that doesn't shout. Warm linen, one ceremonial forest-green (the exact landing accent), lots of room to breathe.</p>
+    <div class="swatches">
+      <div class="sw"><div class="chip" style="background:#F7F4EE"></div><div class="meta"><div class="role">BG primary</div><div class="hex">#F7F4EE</div></div></div>
+      <div class="sw"><div class="chip" style="background:#FFFFFF"></div><div class="meta"><div class="role">BG card</div><div class="hex">#FFFFFF</div></div></div>
+      <div class="sw"><div class="chip" style="background:#2D6A4F"></div><div class="meta"><div class="role">Primary</div><div class="hex">#2D6A4F</div></div></div>
+      <div class="sw"><div class="chip" style="background:#CC6B4F"></div><div class="meta"><div class="role">Secondary</div><div class="hex">#CC6B4F</div></div></div>
+      <div class="sw"><div class="chip" style="background:#3E8E63"></div><div class="meta"><div class="role">Success</div><div class="hex">#3E8E63</div></div></div>
+      <div class="sw"><div class="chip" style="background:#232020"></div><div class="meta"><div class="role">Text</div><div class="hex">#232020</div></div></div>
+      <div class="sw"><div class="chip" style="background:#E8E1D5"></div><div class="meta"><div class="role">Divider</div><div class="hex">#E8E1D5</div></div></div>
+    </div>
+    <div class="phones">
+      <div class="phone"><div class="screen" style="background:#F7F4EE;color:#232020">
+        <div class="statusbar" style="color:#232020"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+        <div class="pad">
+          <div class="kicker" style="color:#8A8178">Your crew</div>
+          <div class="h-lg" style="margin:5px 0 16px;font-weight:500">The Saturday Squad</div>
+          <div class="card" style="background:#FFFFFF;border:1px solid #E8E1D5;border-radius:16px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div class="avatars"><i style="background:#2D6A4F;color:#fff">R</i><i style="background:#CC6B4F;color:#fff">M</i><i style="background:#3E8E63;color:#fff">J</i><i style="background:#F7F4EE;color:#232020;border-color:#E8E1D5">+2</i></div>
+              <span class="miniChip" style="background:#2D6A4F12;color:#2D6A4F">5 ready</span>
+            </div>
+            <div class="small" style="color:#8A8178;margin-top:12px">Next sidequest drops in</div>
+            <div class="h-md" style="margin-top:2px;font-weight:600">2h 14m</div>
+          </div>
+          <div class="card" style="background:#FFFFFF;margin-top:12px;border:1px solid #E8E1D5;border-radius:16px">
+            <div class="small" style="color:#8A8178">Vibe for tonight</div>
+            <div class="chiprow" style="margin-top:9px">
+              <span class="miniChip" style="background:#F7F4EE;border:1px solid #E8E1D5;color:#232020">Outdoors</span>
+              <span class="miniChip" style="background:#F7F4EE;border:1px solid #E8E1D5;color:#232020">Cheap eats</span>
+            </div>
+          </div>
+          <div class="btn" style="background:#2D6A4F;color:#fff;border-radius:14px">Start a sidequest</div>
+        </div></div>
+        <div class="scaption">Crew hub</div>
+      </div>
+      <div class="phone"><div class="screen" style="background:#F7F4EE;color:#232020">
+        <div class="statusbar" style="color:#232020"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+        <div class="pad" style="justify-content:center;text-align:center">
+          <div class="kicker" style="color:#8A8178">Waiting room</div>
+          <div class="h-lg" style="margin:10px 0 6px;font-weight:500">Lock it in</div>
+          <div class="small" style="color:#8A8178;margin-bottom:24px">3 of 5 crew have paid in</div>
+          <div class="progress" style="background:#E8E1D5"><i style="background:#2D6A4F;width:60%"></i></div>
+          <div style="display:flex;justify-content:center;gap:10px;margin-top:28px">
+            <i style="width:34px;height:34px;border-radius:50%;background:#3E8E63;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px">✓</i>
+            <i style="width:34px;height:34px;border-radius:50%;background:#3E8E63;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px">✓</i>
+            <i style="width:34px;height:34px;border-radius:50%;background:#3E8E63;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px">✓</i>
+            <i style="width:34px;height:34px;border-radius:50%;background:#fff;border:2px solid #E8E1D5;color:#8A8178;display:flex;align-items:center;justify-content:center;font-size:13px">M</i>
+            <i style="width:34px;height:34px;border-radius:50%;background:#fff;border:2px solid #E8E1D5;color:#8A8178;display:flex;align-items:center;justify-content:center;font-size:13px">J</i>
+          </div>
+          <div class="btn" style="background:#2D6A4F;color:#fff;border-radius:14px">Pay in · $18</div>
+        </div></div>
+        <div class="scaption">Waiting room</div>
+      </div>
+      <div class="phone"><div class="screen" style="background:#F7F4EE">
+        <div class="statusbar" style="color:#fff;position:absolute;left:0;right:0;z-index:2"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+        <div class="pad" style="padding:12px">
+          <div class="reveal-photo" style="background:linear-gradient(160deg,#2D6A4F,#1f4d39)">
+            <div class="grad" style="background:linear-gradient(to top,rgba(35,32,32,.55),transparent 55%)"></div>
+            <div class="cap" style="color:#fff">
+              <div class="kicker" style="color:#fff;opacity:.8">Your quest is revealed</div>
+              <div class="h-lg" style="color:#fff;margin-top:6px;font-weight:500">Sunset kayak<br>+ taco crawl</div>
+              <div class="small" style="margin-top:8px;opacity:.9">Toronto Islands · 6:30 PM · booked & paid ✓</div>
+            </div>
+          </div>
+          <div class="btn" style="background:#2D6A4F;color:#fff;border-radius:14px">We're in →</div>
+        </div></div>
+        <div class="scaption">Quest reveal (hero)</div>
+      </div>
+      <div class="phone"><div class="screen" style="background:#F7F4EE;color:#232020">
+        <div class="statusbar" style="color:#232020"><span>9:41</span><div class="dots"><span></span><span></span><span></span></div></div>
+        <div class="pad">
+          <div class="kicker" style="color:#8A8178">After the quest</div>
+          <div class="h-lg" style="margin:5px 0 14px;font-weight:500">The photo dump</div>
+          <div class="dump" style="gap:7px">
+            <div class="pic" style="background:linear-gradient(160deg,#2D6A4F,#1f4d39);color:#fff;border-radius:10px">island sunset</div>
+            <div class="pic" style="background:linear-gradient(160deg,#CC6B4F,#a8543c);color:#fff;border-radius:10px">kayak crew</div>
+            <div class="pic" style="background:linear-gradient(160deg,#3E8E63,#2D6A4F);color:#fff;border-radius:10px">taco #3</div>
+            <div class="pic" style="background:linear-gradient(160deg,#1f4d39,#2D6A4F);color:#fff;border-radius:10px">the gang</div>
+          </div>
+          <div class="btn" style="background:#2D6A4F;color:#fff;border-radius:14px">Add 12 photos</div>
+        </div></div>
+        <div class="scaption">Photo dump</div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Aventure design research · built from web trend research + Refero references
+    (<b>Going™</b>, <b>Raus</b>, <b>amo/Tilt</b>, <b>Abode</b>, <b>Givingli</b>, <b>Strava</b>, <b>Airbnb</b>, <b>Partiful</b>) ·
+    recommended starting point: <b>Scheme 01 — Golden Hour</b>
+  </footer>
+</div>
+</body>
+</html>

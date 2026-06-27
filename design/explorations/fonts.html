@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aventure — Font Candidates</title>
+<!-- Fontshare (Clash Display, General Sans, Satoshi, Cabinet Grotesk, Switzer) -->
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=clash-display@400,500,600,700&f[]=general-sans@400,500,600,700&f[]=satoshi@400,500,700,900&f[]=cabinet-grotesk@700,800&f[]=switzer@400,500,600,700&display=swap">
+<!-- Google (Fraunces, Inter, Figtree) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#FBF6EE; --card:#FFFFFF; --primary:#E2693E; --secondary:#2D6A4F;
+    --success:#3D8060; --ink:#2A2521; --muted:#7A6E68; --divider:#ECE4D8;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--ink);font-family:'Inter',system-ui,sans-serif;padding:40px 22px 90px;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1080px;margin:0 auto;}
+  .logo{font-size:12px;letter-spacing:.42em;text-transform:uppercase;color:var(--secondary);font-weight:700;}
+  h1.page{font-family:'Fraunces',serif;font-size:38px;font-weight:600;letter-spacing:-.01em;margin:8px 0 4px;}
+  p.sub{color:var(--muted);font-size:15px;max-width:620px;line-height:1.55;margin-bottom:8px;}
+  .note{font-size:12px;color:#a79c91;margin-bottom:30px;}
+
+  .secttl{font-family:'Fraunces',serif;font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--secondary);font-weight:600;margin:42px 0 16px;border-bottom:1px solid var(--divider);padding-bottom:8px;}
+
+  .card{background:var(--card);border:1px solid var(--divider);border-radius:20px;padding:24px 26px;margin-bottom:16px;box-shadow:0 2px 12px rgba(42,37,33,.05);}
+  .fhead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:16px;}
+  .fname{font-size:18px;font-weight:700;letter-spacing:-.01em;}
+  .ftag{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border:1px solid var(--divider);border-radius:999px;padding:3px 9px;}
+  .ftag.rec{color:#fff;background:var(--primary);border-color:var(--primary);}
+  .fdesc{font-size:13px;color:var(--muted);line-height:1.5;margin-left:auto;max-width:330px;text-align:right;}
+
+  .display-sample{font-size:42px;line-height:1.04;letter-spacing:-.02em;margin-bottom:6px;font-weight:700;}
+  .squad{font-size:21px;font-weight:600;letter-spacing:.01em;text-transform:uppercase;color:var(--secondary);margin-bottom:14px;}
+  .body-sample{font-size:15px;line-height:1.5;max-width:560px;margin-bottom:14px;}
+  .row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+  .btn{background:var(--primary);color:var(--ink);border-radius:999px;padding:11px 22px;font-weight:600;font-size:14px;}
+  .nums{font-size:20px;font-weight:600;letter-spacing:.01em;color:var(--muted);}
+
+  /* pairing blocks */
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  @media(max-width:760px){.pair{grid-template-columns:1fr;}.fdesc{text-align:left;margin-left:0;}}
+  .phone{background:#0c0b08;border-radius:38px;padding:10px;box-shadow:0 0 0 2px #ece4d8,0 20px 40px -18px rgba(42,37,33,.4);}
+  .screen{background:var(--bg);border-radius:30px;padding:22px 20px;min-height:300px;display:flex;flex-direction:column;}
+  .kick{font-size:10px;letter-spacing:.18em;text-transform:uppercase;font-weight:700;color:var(--secondary);}
+  .pairlabel{font-size:12px;font-weight:700;color:var(--ink);margin-bottom:8px;}
+  .pairlabel span{color:var(--muted);font-weight:500;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">Aventure</div>
+  <h1 class="page">Font candidates — live</h1>
+  <p class="sub">Every typeface from the research, rendered in Aventure's words and colors. Display faces carry quest titles &amp; the reveal; body faces run UI and copy.</p>
+  <p class="note">All fonts are free &amp; self-hostable (Fontshare / Google), variable where noted. Loaded from CDN — needs internet; if something looks like plain Arial, it failed to load, not a design choice.</p>
+
+  <!-- DISPLAY CANDIDATES -->
+  <div class="secttl">Display / headline candidates</div>
+
+  <div class="card">
+    <div class="fhead"><span class="fname" style="font-family:'Clash Display'">Clash Display</span><span class="ftag rec">Recommended display</span><span class="fdesc">Bold, confident, slightly condensed. Personality without being childish — built for the reveal moment.</span></div>
+    <div class="display-sample" style="font-family:'Clash Display'">Sunset kayak<br>+ taco crawl</div>
+    <div class="squad" style="font-family:'Clash Display'">The Saturday Squad</div>
+    <div class="row"><span class="btn" style="font-family:'Clash Display';font-weight:600">We're in →</span><span class="nums" style="font-family:'Clash Display'">2h 14m · $18 · 5 ready</span></div>
+  </div>
+
+  <div class="card">
+    <div class="fhead"><span class="fname" style="font-family:'Cabinet Grotesk'">Cabinet Grotesk</span><span class="ftag">Partiful's substitute</span><span class="fdesc">Geometric with warmth at heavy weights — exactly what Partiful leans on for celebratory titles.</span></div>
+    <div class="display-sample" style="font-family:'Cabinet Grotesk';font-weight:800">Sunset kayak<br>+ taco crawl</div>
+    <div class="squad" style="font-family:'Cabinet Grotesk';font-weight:700">The Saturday Squad</div>
+    <div class="row"><span class="btn" style="font-family:'Cabinet Grotesk';font-weight:700">We're in →</span><span class="nums" style="font-family:'Cabinet Grotesk';font-weight:700">2h 14m · $18 · 5 ready</span></div>
+  </div>
+
+  <div class="card">
+    <div class="fhead"><span class="fname" style="font-family:'Fraunces'">Fraunces</span><span class="ftag rec">Recommended (warm alt)</span><span class="fdesc">Soft, sunny optical serif with a little wonk. Golden hour in type form — warm, human, editorial.</span></div>
+    <div class="display-sample" style="font-family:'Fraunces';font-weight:600;letter-spacing:-.01em">Sunset kayak<br>+ taco crawl</div>
+    <div class="squad" style="font-family:'Fraunces';font-weight:600;text-transform:none;letter-spacing:0">The Saturday Squad</div>
+    <div class="row"><span class="btn" style="font-family:'Fraunces';font-weight:600">We're in →</span><span class="nums" style="font-family:'Fraunces';font-weight:600">2h 14m · $18 · 5 ready</span></div>
+  </div>
+
+  <div class="card">
+    <div class="fhead"><span class="fname" style="font-family:'Satoshi'">Satoshi (Black)</span><span class="ftag">Display-weight option</span><span class="fdesc">A body font that also goes big — clean bouba-grotesk at weight 900 for a simpler, modern headline.</span></div>
+    <div class="display-sample" style="font-family:'Satoshi';font-weight:900">Sunset kayak<br>+ taco crawl</div>
+    <div class="squad" style="font-family:'Satoshi';font-weight:700">The Saturday Squad</div>
+    <div class="row"><span class="btn" style="font-family:'Satoshi';font-weight:700">We're in →</span><span class="nums" style="font-family:'Satoshi';font-weight:700">2h 14m · $18 · 5 ready</span></div>
+  </div>
+
+  <!-- BODY CANDIDATES -->
+  <div class="secttl">Body / UI candidates</div>
+
+  <div class="card">
+    <div class="fhead"><span class="fname" style="font-family:'General Sans'">General Sans</span><span class="ftag rec">Recommended body</span><span class="fdesc">The textbook 2026 "bouba grotesque" — warm, rounded, ultra-legible on small screens.</span></div>
+    <div class="body-sample" style="font-family:'General Sans'">Your crew's next sidequest drops in 2 hours. Everyone's paid in and it's locked — meet at the docks at 6:30 and we'll reveal the rest when you're all there. Get off your phone and into the world, together.</div>
+    <div class="row"><span class="btn" style="font-family:'General Sans';font-weight:600">Start a sidequest</span><span class="nums" style="font-family:'General Sans'">0123456789 · $18.00</span></div>
+  </div>
+
+  <div class="card">
+    <div class="fhead"><span class="fname" style="font-family:'Satoshi'">Satoshi</span><span class="ftag">Body option</span><span class="fdesc">Geometric, minimal, crisp. Slightly more neutral/techy than General Sans.</span></div>
+    <div class="body-sample" style="font-family:'Satoshi'">Your crew's next sidequest drops in 2 hours. Everyone's paid in and it's locked — meet at the docks at 6:30 and we'll reveal the rest when you're all there. Get off your phone and into the world, together.</div>
+    <div class="row"><span class="btn" style="font-family:'Satoshi';font-weight:700">Start a sidequest</span><span class="nums" style="font-family:'Satoshi'">0123456789 · $18.00</span></div>
+  </div>
+
+  <div class="card">
+    <div class="fhead"><span class="fname" style="font-family:'Switzer'">Switzer</span><span class="ftag">Inter/Lausanne-style</span><span class="fdesc">Free Helvetica-adjacent neo-grotesk; the closest free match to Partiful's TWK Lausanne.</span></div>
+    <div class="body-sample" style="font-family:'Switzer'">Your crew's next sidequest drops in 2 hours. Everyone's paid in and it's locked — meet at the docks at 6:30 and we'll reveal the rest when you're all there. Get off your phone and into the world, together.</div>
+    <div class="row"><span class="btn" style="font-family:'Switzer';font-weight:600">Start a sidequest</span><span class="nums" style="font-family:'Switzer'">0123456789 · $18.00</span></div>
+  </div>
+
+  <div class="card">
+    <div class="fhead"><span class="fname" style="font-family:'Figtree'">Figtree</span><span class="ftag">Friendly UI workhorse</span><span class="fdesc">Designed for app UIs — friendly + highly legible, a top 2025/26 mobile pick.</span></div>
+    <div class="body-sample" style="font-family:'Figtree'">Your crew's next sidequest drops in 2 hours. Everyone's paid in and it's locked — meet at the docks at 6:30 and we'll reveal the rest when you're all there. Get off your phone and into the world, together.</div>
+    <div class="row"><span class="btn" style="font-family:'Figtree';font-weight:600">Start a sidequest</span><span class="nums" style="font-family:'Figtree'">0123456789 · $18.00</span></div>
+  </div>
+
+  <div class="card">
+    <div class="fhead"><span class="fname" style="font-family:'Inter'">Inter</span><span class="ftag">Safe default</span><span class="fdesc">The everywhere-font. Neutral, bulletproof legibility — the fallback if you want zero risk.</span></div>
+    <div class="body-sample" style="font-family:'Inter'">Your crew's next sidequest drops in 2 hours. Everyone's paid in and it's locked — meet at the docks at 6:30 and we'll reveal the rest when you're all there. Get off your phone and into the world, together.</div>
+    <div class="row"><span class="btn" style="font-family:'Inter';font-weight:600">Start a sidequest</span><span class="nums" style="font-family:'Inter'">0123456789 · $18.00</span></div>
+  </div>
+
+  <!-- PAIRINGS -->
+  <div class="secttl">The two recommended pairings, side by side</div>
+  <div class="pair">
+    <div>
+      <div class="pairlabel">Pairing A — App-native energy <span>· Clash Display + General Sans</span></div>
+      <div class="phone"><div class="screen">
+        <div class="kick" style="font-family:'General Sans'">Your quest is revealed</div>
+        <div style="font-family:'Clash Display';font-weight:700;font-size:34px;line-height:1.03;letter-spacing:-.02em;margin:6px 0 12px">Sunset kayak + taco crawl</div>
+        <div style="font-family:'General Sans';font-size:14px;line-height:1.5;color:var(--muted)">Toronto Islands · 6:30 PM. Booked &amp; paid for all 5 of the crew. Tap when you're in.</div>
+        <div class="btn" style="font-family:'General Sans';font-weight:600;margin-top:auto;text-align:center">We're in →</div>
+      </div></div>
+    </div>
+    <div>
+      <div class="pairlabel">Pairing B — Editorial warmth <span>· Fraunces + Satoshi</span></div>
+      <div class="phone"><div class="screen">
+        <div class="kick" style="font-family:'Satoshi'">Your quest is revealed</div>
+        <div style="font-family:'Fraunces';font-weight:600;font-size:33px;line-height:1.05;letter-spacing:-.01em;margin:6px 0 12px">Sunset kayak + taco crawl</div>
+        <div style="font-family:'Satoshi';font-size:14px;line-height:1.5;color:var(--muted)">Toronto Islands · 6:30 PM. Booked &amp; paid for all 5 of the crew. Tap when you're in.</div>
+        <div class="btn" style="font-family:'Satoshi';font-weight:700;margin-top:auto;text-align:center">We're in →</div>
+      </div></div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
