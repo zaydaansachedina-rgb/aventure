@@ -4,6 +4,15 @@
 
 Read [`docs/product-spec.md`](./docs/product-spec.md), [`docs/build-plan.md`](./docs/build-plan.md), and [`docs/venue-workflow.md`](./docs/venue-workflow.md) for full product context.
 
+## Repo layout
+
+- `apps/crew`, `apps/venue` — web apps (React + Vite + Tailwind, bun workspaces)
+- `apps/mobile` — Expo / React Native app (consumer, iOS-first). Excluded from the bun workspace; uses its own npm + Expo tooling. See [`apps/mobile/AGENTS.md`](./apps/mobile/AGENTS.md).
+- `packages/shared` — shared domain types + design system
+- `api` — Node + TypeScript backend
+- `supabase` — schema, migrations, seed data
+- `design/` — design workspace (prototypes, tokens, references). See [`design/CLAUDE.md`](./design/CLAUDE.md), [`design/SCREENS.md`](./design/SCREENS.md), [`design/DESIGN-SYSTEM.md`](./design/DESIGN-SYSTEM.md). Formerly the separate `aventure-design` repo.
+
 ## gstack
 
 This project uses [gstack](https://github.com/garrytan/gstack) for browsing and workflows.
