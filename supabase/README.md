@@ -1,23 +1,81 @@
-# Supabase
+# Aventure venue app — Supabase schema
 
-Database schema, migrations, and seed data for Aventure.
+Migrations live in `supabase/migrations/`, derived from the venue screens (V0–V10)
+and `docs/venue-workflow.md`. Apply in filename order (`supabase db reset` or
+`supabase migration up`).
 
-## Layout
+## Migration order
 
-- `migrations/` — ordered SQL migrations applied to the database.
-- `seed.sql` — local development seed data.
-- `config.toml` — local Supabase stack configuration.
+| File | Holds |
+|---|---|
+| `…115900_helpers.sql` | `set_updated_at()` |
+| `…120000_enums.sql` | all enum types |
+| `…120050_shared_consumer.sql` | `profiles`, `crews`, `crew_requests` (crew-app owned) |
+| `…120100_venues.sql` | `venues`, `venue_invites`, `owns_venue()` |
+| `…120200_offerings.sql` | `offerings`, `offering_slots` (dormant) |
+| `…120300_availability.sql` | `availability_hours`, `availability_overrides` |
+| `…120400_bookings.sql` | `bookings`, `booking_notes`, `booking_roster`, `booking_offers` |
+| `…120500_payouts.sql` | `stripe_accounts`, `payouts`, `payout_bookings` |
+| `…120600_response_windows.sql` | dynamic response-window function + triggers |
+| `…120700_availability_guard.sql` | closed-hours guard function + triggers |
+| `…120800_rls.sql` | Row-Level Security policies |
 
-## Common commands
+## Dynamic response window (the core booking-timing rule)
 
-Requires the [Supabase CLI](https://supabase.com/docs/guides/cli).
+A venue's response window is **never a flat 10 minutes** — crews book quests for a
+future time. `compute_response_window(from_ts, starts_at, tz)` is the single source
+of truth (`…120600`). It sets `bookings.request_expires_at` / `notify_after` and
+`booking_offers.expires_at` / `notify_after` on insert, scaled to quest proximity:
 
-```bash
-supabase start          # start the local stack (Postgres, Studio, etc.)
-supabase db reset       # re-apply all migrations + seed.sql
-supabase migration new <name>   # scaffold a new migration
-supabase db diff -f <name>      # generate a migration from schema changes
-```
+- quest **≥ 48h** away → respond by **9:00 AM venue-local tomorrow**
+- quest **≥ 12h** away → **3 hours**
+- quest **≥ 3h** away → **60 minutes**
+- quest **< 3h** away → **30 minutes**
 
-The schema mirrors the shared domain types in
-`packages/shared/src/types.ts` — keep them in sync.
+Bounded so the window never runs past `starts_at − 60m` (room to route a backup) and
+never below a 10-minute floor. `notify_after` holds the SMS out of quiet hours
+(22:00–08:00 venue-local) for far-out quests; genuinely soon quests (lead < 6h) ping
+immediately, even at night. Change the tiers in that one function — nothing else
+hardcodes a timeout.
+
+## Closed-hours guard
+
+`booking_within_availability()` + BEFORE INSERT triggers (`…120700`) reject any
+booking or offer whose slot falls outside the venue's `availability_hours` /
+`availability_overrides`, so a closed-hours request never reaches a sleeping venue.
+(Allows inserts when a venue has no hours configured yet, e.g. mid-onboarding.)
+
+## Resolved decisions
+
+The five open questions from the schema plan are now decided:
+
+1. **One Supabase project**, shared by venue + crew apps, with **real foreign keys**.
+   `bookings.crew_id` → `crews`, `crew_leader_user_id` / `booking_roster.user_id` →
+   `profiles`, `booking_offers.crew_request_id` → `crew_requests`. Those tables are
+   defined minimally in `…120050_shared_consumer.sql` and owned/extended by the crew
+   app — if the crew app already defines them in the shared project, drop that
+   migration and keep only the FKs.
+2. **Offering duration** is a captured, **required** field: `offerings.duration_minutes
+   NOT NULL`, added to V2 onboarding (`design/screens/venue-offerings`). It sets the
+   V5 calendar slot length and `bookings.ends_at`. **Slot start times** are still held
+   for later — `offering_slots` exists but stays dormant.
+3. **Commission** → both: `venues.commission_rate` (current terms) and
+   `bookings.commission_cents` (frozen per-booking snapshot, protects founding terms).
+4. **Payout** → **per booking on completion**, with a worker auto-releasing 24h after
+   `starts_at` as a failsafe. The V9 "by week" view is **display-only**. `payout_bookings`
+   stays a link table to leave room for a future batch mode without a schema change.
+5. **Booking notes** → typed `booking_notes` table, not fixed columns.
+
+## Conventions
+
+- UUID PKs, `timestamptz` everywhere, **money as integer cents**.
+- Day-of-week `0 = Monday … 6 = Sunday` (matches V3 row order).
+- Soft delete via `is_active` where rows are user-removable (`offerings`).
+- RLS: a venue owner sees only their venue's data; engine/workers use the
+  service-role key (bypasses RLS) for `bookings` / `booking_offers` / `payouts` /
+  `venue_invites` inserts.
+
+## Not yet modelled
+
+- **Venue profile** (left-nav item, no screen yet): description, hero photo, gallery.
+- Multi-staff logins (explicitly out of scope for launch).
