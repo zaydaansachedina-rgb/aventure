@@ -1,8 +1,193 @@
--- Seed data for local development.
--- Applied by `supabase db reset` after migrations.
+-- ============================================================================
+-- Aventure — local development seed data (venue side)
+-- Applied by `supabase db reset` after all migrations.
 --
--- TODO: write venue-side seed data against the current schema
--- (venues, offerings, availability_hours, bookings, ...). The previous seed
--- targeted a retired wrong-domain scaffold (event-staffing) and was removed
--- with supabase/migrations/0001_init.sql. See supabase/README.md for the
--- table layout before adding rows here.
+-- Tells one coherent story so every screen has something to render:
+--   * The Vault (NYC escape room, fully onboarded, founding cohort)
+--   * Summit Boulders (NYC bouldering gym, founding cohort)
+--   * a crew ("Weekend Warriors") with a live quest-match request
+--   * one LIVE doorbell booking (status 'pending' — the V7 request screen)
+--   * one COMPLETED booking with a released payout (V8 detail / V9 earnings)
+--   * a backup offer routed to a second venue (V7 timeout-then-next-venue)
+--   * founding-cohort invites (one accepted, one still out with a prospect)
+--
+-- All timestamps are written in venue-local time (America/New_York, -04 in July)
+-- so they fall inside the seeded availability hours and pass the guard trigger.
+-- request_expires_at / notify_after are left for the triggers to compute.
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- Auth users. On Supabase, profiles/venues FK into auth.users. A minimal
+-- (id, email) insert is enough for local dev; Supabase Auth fills the rest in
+-- real signups. If your Supabase version rejects this, add the columns it asks
+-- for (aud, role, ...) — the rest of the seed does not depend on them.
+-- ---------------------------------------------------------------------------
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-0000000000a1', 'owner@thevault.test'),     -- Vault owner
+  ('00000000-0000-0000-0000-0000000000a2', 'owner@summitboulders.test'),-- Summit owner
+  ('00000000-0000-0000-0000-0000000000b1', 'marcus@crew.test'),        -- crew leader
+  ('00000000-0000-0000-0000-0000000000b2', 'maya@crew.test'),
+  ('00000000-0000-0000-0000-0000000000b3', 'theo@crew.test');
+
+-- ---------------------------------------------------------------------------
+-- Consumer side (crew-app owned; minimal here, just enough for the FKs).
+-- ---------------------------------------------------------------------------
+insert into public.profiles (id, first_name, last_initial, avatar_url) values
+  ('00000000-0000-0000-0000-0000000000b1', 'Marcus', 'T', null),
+  ('00000000-0000-0000-0000-0000000000b2', 'Maya',   'R', null),
+  ('00000000-0000-0000-0000-0000000000b3', 'Theo',   'K', null);
+
+insert into public.crews (id, name, leader_user_id) values
+  ('00000000-0000-0000-0000-0000000000e1', 'Weekend Warriors', '00000000-0000-0000-0000-0000000000b1');
+
+-- The crew's live quest-match request (the AI fans this out into offers).
+insert into public.crew_requests (id, crew_id, starts_at, party_size, status) values
+  ('00000000-0000-0000-0000-0000000000f1',
+   '00000000-0000-0000-0000-0000000000e1',
+   '2026-07-10 19:00:00-04', 4, 'matching');
+
+-- ---------------------------------------------------------------------------
+-- Venues
+-- ---------------------------------------------------------------------------
+insert into public.venues
+  (id, owner_user_id, name, venue_type, contact_name, doorbell_phone,
+   doorbell_verified, doorbell_verified_at, address_raw, address_line1, city,
+   region, postal_code, lat, lng, timezone, is_founding, accepting_bookings,
+   onboarding_completed_at)
+values
+  ('00000000-0000-0000-0000-0000000000c1',
+   '00000000-0000-0000-0000-0000000000a1',
+   'The Vault', 'escape_room', 'Dana Cole', '+12125550148',
+   true, '2026-06-15 10:05:00-04',
+   '88 Greenpoint Ave, Brooklyn, NY', '88 Greenpoint Ave', 'Brooklyn',
+   'NY', '11222', 40.730610, -73.951242, 'America/New_York', true, true,
+   '2026-06-15 10:20:00-04'),
+  ('00000000-0000-0000-0000-0000000000c2',
+   '00000000-0000-0000-0000-0000000000a2',
+   'Summit Boulders', 'bouldering_gym', 'Priya Nair', '+12125550172',
+   true, '2026-06-16 14:30:00-04',
+   '210 Court St, Brooklyn, NY', '210 Court St', 'Brooklyn',
+   'NY', '11201', 40.686640, -73.992760, 'America/New_York', true, true,
+   '2026-06-16 14:45:00-04');
+
+-- ---------------------------------------------------------------------------
+-- Offerings (money in integer cents)
+-- ---------------------------------------------------------------------------
+insert into public.offerings
+  (id, venue_id, name, group_price_cents, capacity, duration_minutes, sort_order)
+values
+  ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1',
+   'The Lost Vault', 9000, 6, 60, 0),
+  ('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000c1',
+   'Prison Break',   8000, 8, 60, 1),
+  ('00000000-0000-0000-0000-0000000000d3', '00000000-0000-0000-0000-0000000000c2',
+   'Group Climb Session', 12000, 10, 120, 0);
+
+-- ---------------------------------------------------------------------------
+-- Availability — Layer 1 (weekly hours). 0 = Monday ... 6 = Sunday.
+-- Both venues open 11:00-23:00 every day so the seeded bookings/offers pass
+-- the closed-hours guard regardless of weekday.
+-- ---------------------------------------------------------------------------
+insert into public.availability_hours (venue_id, day_of_week, opens_at, closes_at)
+select v.id, d.dow, time '11:00', time '23:00'
+from (values
+  ('00000000-0000-0000-0000-0000000000c1'::uuid),
+  ('00000000-0000-0000-0000-0000000000c2'::uuid)
+) as v(id)
+cross join (values (0),(1),(2),(3),(4),(5),(6)) as d(dow);
+
+-- A holiday override: The Vault is closed July 4.
+insert into public.availability_overrides (venue_id, date, is_closed, reason) values
+  ('00000000-0000-0000-0000-0000000000c1', date '2026-07-04', true, 'Independence Day');
+
+-- ---------------------------------------------------------------------------
+-- Bookings
+-- ---------------------------------------------------------------------------
+
+-- (1) LIVE doorbell: crew booked a quest ~12 days out; venue has not responded.
+--     The trigger computes request_expires_at (9am tomorrow tier) + notify_after.
+insert into public.bookings
+  (id, venue_id, offering_id, crew_id, crew_leader_user_id, confirmation_reference,
+   status, starts_at, ends_at, party_size, crew_leader_name,
+   amount_cents, commission_cents, payout_amount_cents, requested_at)
+values
+  ('00000000-0000-0000-0000-000000000010',
+   '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000d1',
+   '00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000b1',
+   'AVN-7K2Q', 'pending',
+   '2026-07-10 19:00:00-04', '2026-07-10 20:00:00-04',
+   4, 'Marcus T.', 9000, 0, 9000, '2026-06-28 15:00:00-04');
+
+-- (2) COMPLETED last week, payout already released (drives V9 earnings totals).
+insert into public.bookings
+  (id, venue_id, offering_id, crew_id, crew_leader_user_id, confirmation_reference,
+   status, starts_at, ends_at, arrival_at, party_size, crew_leader_name,
+   amount_cents, commission_cents, payout_amount_cents,
+   requested_at, responded_at, arrived_at, completed_at)
+values
+  ('00000000-0000-0000-0000-000000000020',
+   '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000d2',
+   '00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000b1',
+   'AVN-3M8P', 'completed',
+   '2026-06-20 18:00:00-04', '2026-06-20 19:00:00-04', '2026-06-20 17:45:00-04',
+   8, 'Marcus T.', 8000, 0, 8000,
+   '2026-06-18 12:00:00-04', '2026-06-18 12:09:00-04',
+   '2026-06-20 17:46:00-04', '2026-06-20 19:05:00-04');
+
+-- Crew notes on the live booking (V7 icons: accessibility, occasion).
+insert into public.booking_notes (booking_id, type, body) values
+  ('00000000-0000-0000-0000-000000000010', 'accessibility', 'One guest uses a wheelchair — step-free entry needed.'),
+  ('00000000-0000-0000-0000-000000000010', 'occasion',      'Birthday celebration for Maya.');
+
+-- Roster snapshot for the live booking (V8). Three are app users; one is a +1.
+insert into public.booking_roster (booking_id, user_id, display_name, is_leader, avatar_color, sort_order) values
+  ('00000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-0000000000b1', 'Marcus T.', true,  '#E2693E', 0),
+  ('00000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-0000000000b2', 'Maya R.',   false, '#2D6A4F', 1),
+  ('00000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-0000000000b3', 'Theo K.',   false, '#3D8060', 2),
+  ('00000000-0000-0000-0000-000000000010', null,                                   'Guest',     false, '#7A6E68', 3);
+
+-- ---------------------------------------------------------------------------
+-- Backup-routing offer: the matcher pinged Summit Boulders as rank-2 for the
+-- same quest request. Trigger computes the offer's expires_at + notify_after.
+-- ---------------------------------------------------------------------------
+insert into public.booking_offers
+  (id, crew_request_id, venue_id, offering_id, quest_starts_at, rank, status, offered_at)
+values
+  ('00000000-0000-0000-0000-000000000031',
+   '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000c2',
+   '00000000-0000-0000-0000-0000000000d3', '2026-07-10 19:00:00-04', 2, 'offered',
+   '2026-06-28 15:00:00-04');
+
+-- ---------------------------------------------------------------------------
+-- Payouts. The Vault connected Stripe; Summit has not yet (deferred to first
+-- payout, per the office-hours decision).
+-- ---------------------------------------------------------------------------
+insert into public.stripe_accounts
+  (id, venue_id, stripe_account_id, status, payouts_enabled, connected_at)
+values
+  ('00000000-0000-0000-0000-000000000041', '00000000-0000-0000-0000-0000000000c1',
+   'acct_demo_vault', 'connected', true, '2026-06-19 09:00:00-04'),
+  ('00000000-0000-0000-0000-000000000042', '00000000-0000-0000-0000-0000000000c2',
+   null, 'not_connected', false, null);
+
+-- The released payout for the completed booking.
+insert into public.payouts
+  (id, venue_id, stripe_transfer_id, amount_cents, status, initiated_at, paid_at, arrives_at)
+values
+  ('00000000-0000-0000-0000-000000000051', '00000000-0000-0000-0000-0000000000c1',
+   'tr_demo_0001', 8000, 'paid',
+   '2026-06-20 19:05:00-04', '2026-06-23 11:00:00-04', '2026-06-23 00:00:00-04');
+
+insert into public.payout_bookings (payout_id, booking_id, amount_cents) values
+  ('00000000-0000-0000-0000-000000000051', '00000000-0000-0000-0000-000000000020', 8000);
+
+-- ---------------------------------------------------------------------------
+-- Founding-cohort invites (Ryan/Amogh recruitment).
+-- ---------------------------------------------------------------------------
+insert into public.venue_invites
+  (token, venue_name, email, current_booking_system, recruited_by, status, venue_id, accepted_at)
+values
+  ('inv_vault_founding', 'The Vault', 'owner@thevault.test', 'Resova', 'Ryan',
+   'accepted', '00000000-0000-0000-0000-0000000000c1', '2026-06-15 09:55:00-04'),
+  ('inv_hatchet_pending', 'Hatchet Alley', 'hello@hatchetalley.test', 'FareHarbor', 'Amogh',
+   'sent', null, null);
