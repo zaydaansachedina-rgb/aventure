@@ -136,7 +136,7 @@ values
 
 -- Crew notes on the live booking (V7 icons: accessibility, occasion).
 insert into public.booking_notes (booking_id, type, body) values
-  ('00000000-0000-0000-0000-000000000010', 'accessibility', 'One guest uses a wheelchair — step-free entry needed.'),
+  ('00000000-0000-0000-0000-000000000010', 'accessibility', 'One guest uses a wheelchair, so step-free entry is needed.'),
   ('00000000-0000-0000-0000-000000000010', 'occasion',      'Birthday celebration for Maya.');
 
 -- Roster snapshot for the live booking (V8). Three are app users; one is a +1.
