@@ -1,60 +1,28 @@
-// Formatting helpers. Times render in the venue's local zone (load-bearing:
-// V5/V7/V8 all show venue-local clock times).
+// Display helpers. Money is stored as integer cents; times are timestamptz
+// rendered in the venue's IANA timezone so the screen matches venue-local clock.
+export const dollars = (cents: number) => "$" + (cents / 100).toLocaleString("en-US", { maximumFractionDigits: 0 });
 
-const VENUE_TZ = "America/New_York";
-
-export function formatMoney(cents: number): string {
-  const dollars = cents / 100;
-  return dollars % 1 === 0
-    ? `$${dollars.toLocaleString("en-US")}`
-    : `$${dollars.toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+export function timeParts(iso: string, tz: string) {
+  const d = new Date(iso);
+  const s = d.toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true });
+  const [clock, ap] = s.split(" ") as [string, string];
+  return { t: clock.replace(":00", ""), m: ap };
 }
 
-export function formatTime(iso: string, tz: string = VENUE_TZ): string {
-  return new Date(iso).toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: tz,
-  });
+export function longDate(iso: string, tz: string) {
+  return new Date(iso).toLocaleDateString("en-US", { timeZone: tz, weekday: "long", month: "long", day: "numeric" });
 }
 
-export function formatDay(iso: string, tz: string = VENUE_TZ): string {
-  return new Date(iso).toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    timeZone: tz,
-  });
+export function longDateTime(iso: string, tz: string) {
+  const day = new Date(iso).toLocaleDateString("en-US", { timeZone: tz, weekday: "long", month: "long", day: "numeric" });
+  const time = new Date(iso).toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true });
+  return `${day} at ${time}`;
 }
 
-export function formatDayLong(iso: string, tz: string = VENUE_TZ): string {
-  return new Date(iso).toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    timeZone: tz,
-  });
-}
-
-// "in 9m", "in 2h 5m", or "expired" — used by the V7 response-window countdown.
-export function formatCountdown(toIso: string, fromMs: number = Date.now()): string {
-  const deltaMs = new Date(toIso).getTime() - fromMs;
-  if (deltaMs <= 0) return "expired";
-  const mins = Math.floor(deltaMs / 60000);
-  if (mins < 60) return `${mins}m`;
-  const hours = Math.floor(mins / 60);
-  const rem = mins % 60;
-  if (hours < 24) return rem ? `${hours}h ${rem}m` : `${hours}h`;
-  const days = Math.floor(hours / 24);
-  return `${days}d`;
-}
-
-// The hour (0-23) in venue-local time, used to place bookings on the week grid.
-export function venueLocalHour(iso: string, tz: string = VENUE_TZ): number {
-  const h = new Date(iso).toLocaleString("en-US", {
-    hour: "2-digit",
-    hour12: false,
-    timeZone: tz,
-  });
-  return parseInt(h, 10) % 24;
+// Hour-of-day as a float in venue-local time (13.5 = 1:30 PM), for calendar placement.
+export function localHourFloat(iso: string, tz: string) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(iso));
+  const h = Number(parts.find((p) => p.type === "hour")?.value ?? 0);
+  const m = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+  return h + m / 60;
 }

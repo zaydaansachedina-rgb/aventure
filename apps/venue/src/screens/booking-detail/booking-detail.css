@@ -1,0 +1,74 @@
+/* V8 — Booking detail content. Ported verbatim from
+   design/screens/venue-booking-detail/index.html, scoped under .scr-detail.
+   Shell in app/shell.css; main max-width 980 set via prop. */
+
+/* Back link */
+.scr-detail .back { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 4px; margin-bottom: 14px; color: var(--muted); font-size: 13.5px; font-weight: 600; text-decoration: none; border-radius: 8px; transition: color .14s; }
+.scr-detail .back svg { width: 16px; height: 16px; stroke-width: 2; }
+.scr-detail .back:hover { color: var(--ink); }
+.scr-detail .back:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(45, 106, 79, 0.35); }
+
+/* Topbar */
+.scr-detail .topbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.scr-detail .topbar .title { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.scr-detail .topbar .greet { font-family: var(--font-display); font-weight: 600; font-size: 27px; color: var(--ink); line-height: 1.15; }
+.scr-detail .topbar .sub { color: var(--muted); font-size: 14px; margin-top: 6px; }
+.scr-detail .pill { font-size: 11px; font-weight: 700; letter-spacing: 0.03em; padding: 4px 11px; border-radius: var(--radius-pill); display: inline-flex; align-items: center; gap: 6px; }
+.scr-detail .pill.confirmed { background: rgba(61, 128, 96, 0.14); color: var(--success); }
+.scr-detail .pill.confirmed i { width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
+
+/* Layout */
+.scr-detail .layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); gap: 20px; align-items: start; }
+.scr-detail .panel { background: var(--card); border: 0.5px solid var(--divider); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden; }
+.scr-detail .panel-head { padding: 18px 20px 14px; border-bottom: 0.5px solid var(--divider); }
+.scr-detail .panel-head .pt { font-family: var(--font-display); font-weight: 600; font-size: 18px; color: var(--ink); }
+.scr-detail .panel-head .ps { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+/* Details rows */
+.scr-detail .details { padding: 6px 20px 8px; }
+.scr-detail .drow { display: flex; align-items: flex-start; gap: 16px; padding: 14px 0; border-top: 0.5px solid var(--divider); }
+.scr-detail .drow:first-child { border-top: none; }
+.scr-detail .drow .dk { flex: 0 0 150px; font-size: 12.5px; color: var(--muted); font-weight: 500; padding-top: 1px; }
+.scr-detail .drow .dv { flex: 1 1 auto; min-width: 0; font-size: 14.5px; color: var(--ink); font-weight: 600; }
+.scr-detail .drow .dv .note { font-weight: 400; color: var(--muted); font-size: 13px; margin-top: 3px; }
+.scr-detail .ref { font-family: var(--font-body); font-weight: 700; letter-spacing: 0.04em; background: var(--bg); border: 0.5px solid var(--divider); border-radius: 8px; padding: 3px 9px; display: inline-block; }
+.scr-detail .amt-line { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.scr-detail .amt-line .big { font-family: var(--font-body); font-weight: 700; font-size: 22px; color: var(--ink); }
+.scr-detail .paid-tag { font-size: 11px; font-weight: 700; letter-spacing: 0.02em; color: var(--success); background: rgba(61, 128, 96, 0.12); border-radius: var(--radius-pill); padding: 3px 9px; }
+
+/* Notes card inner */
+.scr-detail .notes { display: flex; flex-direction: column; gap: 8px; }
+.scr-detail .notes .n { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; color: var(--ink); font-weight: 400; }
+.scr-detail .notes .n svg { width: 16px; height: 16px; flex: 0 0 auto; margin-top: 2px; color: var(--secondary); stroke-width: 1.8; }
+
+/* Roster */
+.scr-detail .side { display: flex; flex-direction: column; gap: 20px; }
+.scr-detail .roster { padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.scr-detail .crew { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 12px; background: var(--bg); border: 0.5px solid var(--divider); }
+.scr-detail .crew .ava { width: 38px; height: 38px; border-radius: var(--radius-pill); flex: 0 0 auto; color: #fff; font-family: var(--font-display); font-weight: 600; font-size: 15px; display: flex; align-items: center; justify-content: center; }
+.scr-detail .crew .nm { font-size: 14px; font-weight: 600; color: var(--ink); }
+.scr-detail .crew .role { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+.scr-detail .crew.leader { background: rgba(45, 106, 79, 0.07); border-color: rgba(45, 106, 79, 0.30); }
+.scr-detail .crew .lead-tag { margin-left: auto; flex: 0 0 auto; font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--secondary); background: rgba(45, 106, 79, 0.12); border-radius: var(--radius-pill); padding: 3px 9px; }
+
+/* Action panel */
+.scr-detail .action { padding: 18px 18px 20px; }
+.scr-detail .action .ah { font-family: var(--font-display); font-weight: 600; font-size: 16px; color: var(--ink); }
+.scr-detail .action .as { font-size: 13px; color: var(--muted); margin-top: 5px; line-height: 1.5; }
+.scr-detail .btn-arrive { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; height: 48px; margin-top: 14px; background: var(--primary); color: var(--ink); font-family: var(--font-body); font-weight: 700; font-size: 15px; border: none; border-radius: var(--radius-button); cursor: pointer; transition: filter .14s; }
+.scr-detail .btn-arrive svg { width: 18px; height: 18px; stroke-width: 2.2; }
+.scr-detail .btn-arrive:hover { filter: brightness(0.97); }
+.scr-detail .btn-arrive:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(226, 105, 62, 0.45); }
+.scr-detail .btn-arrive.done { background: rgba(61, 128, 96, 0.12); color: var(--success); cursor: default; font-weight: 700; }
+.scr-detail .btn-arrive.done:hover { filter: none; }
+.scr-detail .arrive-note { display: none; align-items: flex-start; gap: 9px; margin-top: 14px; padding: 13px 14px; background: rgba(61, 128, 96, 0.10); border: 0.5px solid rgba(61, 128, 96, 0.35); border-radius: var(--radius-input); font-size: 13px; color: var(--ink); line-height: 1.5; }
+.scr-detail .arrive-note.show { display: flex; }
+.scr-detail .arrive-note svg { width: 17px; height: 17px; flex: 0 0 auto; margin-top: 1px; color: var(--success); stroke-width: 2; }
+.scr-detail .arrive-note b { font-weight: 700; }
+
+@media (max-width: 1080px) { .scr-detail .layout { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  .scr-detail .topbar { flex-direction: column; align-items: flex-start; }
+  .scr-detail .drow { flex-direction: column; gap: 4px; }
+  .scr-detail .drow .dk { flex: none; }
+}

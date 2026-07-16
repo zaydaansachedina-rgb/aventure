@@ -1,28 +1,31 @@
 import { useEffect, useState } from "react";
 
-// Minimal data-loading hook for the mock repo (and later Supabase). Re-runs
-// when any value in `deps` changes.
-export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []): {
+// Minimal async-data hook: runs the loader, tracks loading/error/data, and
+// re-runs when a dependency in `deps` changes. `reload()` re-fetches on demand.
+export interface AsyncState<T> {
   data: T | null;
   loading: boolean;
-  error: string | null;
-} {
+  error: Error | null;
+  reload: () => void;
+}
+
+export function useAsync<T>(loader: () => Promise<T>, deps: unknown[]): AsyncState<T> {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+  const [nonce, setNonce] = useState(0);
 
   useEffect(() => {
-    let active = true;
+    let cancelled = false;
     setLoading(true);
-    fn()
-      .then((d) => active && (setData(d), setError(null)))
-      .catch((e) => active && setError(e instanceof Error ? e.message : String(e)))
-      .finally(() => active && setLoading(false));
-    return () => {
-      active = false;
-    };
+    setError(null);
+    loader()
+      .then((d) => { if (!cancelled) setData(d); })
+      .catch((e) => { if (!cancelled) setError(e instanceof Error ? e : new Error(String(e))); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [...deps, nonce]);
 
-  return { data, loading, error };
+  return { data, loading, error, reload: () => setNonce((n) => n + 1) };
 }

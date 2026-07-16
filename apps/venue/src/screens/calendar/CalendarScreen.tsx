@@ -1,567 +1,195 @@
-// Screen V6: Calendar and availability.
-// A weekly-hours editor on the left (Cal.com pattern) and a real Mon to Sun week
-// grid on the right (SavvyCal pattern): hour rows from 11:00 to 23:00, a "now"
-// line on today's column, upcoming bookings placed in their day/time slot, and
-// shaded hours outside each day's open window. A pause toggle stops incoming
-// bookings, and dates can be blocked for closures. Edits are local for now
-// (persistence isn't wired yet); state is seeded from the loaded data.
-import { useEffect, useMemo, useState } from "react";
-import { Button, cn } from "@aventure/shared/design";
-import { useAsync } from "../../lib/useAsync.js";
-import { getAvailability, getUpcomingBookings, getVenue } from "../../data/repo.js";
-import type { AvailabilityRange, BookingSummary } from "../../data/repo.js";
-import { formatTime } from "../../lib/format.js";
-import { Card } from "../../components/ui.js";
+import { useEffect, useState } from "react";
+import { useSession } from "../../lib/session";
+import { useAsync } from "../../lib/useAsync";
+import { getAvailability, listBookings } from "../../data/queries";
+import { supabase } from "../../lib/supabase";
+import { localHourFloat } from "../../lib/format";
+import "./calendar.css";
 
-const TZ = "America/New_York";
+// V6 — Calendar. Real weekly hours drive the grid live; toggling a day, blocking
+// a date, and pausing bookings all write to Supabase. The week grid shows the
+// week containing the next live booking, placing real bookings by venue-local time.
+const CAL_START = 12, CAL_END = 22, HR = 48;
+const hourRows = Array.from({ length: CAL_END - CAL_START + 1 }, (_, i) => CAL_START + i);
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const LIVE = new Set(["pending", "confirmed", "arrived"]);
 
-// Visible window of the grid. 11:00 to 23:00, one row per hour.
-const CAL_START = 11;
-const CAL_END = 23;
-const ROW = 48; // px per hour
-const TOTAL = (CAL_END - CAL_START) * ROW;
-
-// ---- Time helpers -----------------------------------------------------------
-
-// Venue-local calendar date as "YYYY-MM-DD".
-function venueYmd(d: Date): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: TZ,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(d);
+function fmtHour(h: number) {
+  const hr = Math.floor(h), min = Math.round((h - hr) * 60);
+  const ap = hr >= 12 ? "PM" : "AM";
+  let h12 = hr % 12; if (h12 === 0) h12 = 12;
+  return { t: h12 + (min ? ":" + String(min).padStart(2, "0") : ""), m: ap };
 }
-
-// Venue-local hour as a float (e.g. 18.5 for 6:30 PM), for grid placement.
-function venueFractionalHour(d: Date): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: TZ,
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).formatToParts(d);
-  const hh = Number(parts.find((p) => p.type === "hour")?.value ?? "0") % 24;
-  const mm = Number(parts.find((p) => p.type === "minute")?.value ?? "0");
-  return hh + mm / 60;
-}
-
-// "11:00" -> 11, "15:30" -> 15.5
-function parseHmm(s: string): number {
-  const [hh, mm] = s.split(":");
-  return Number(hh ?? 0) + Number(mm ?? 0) / 60;
-}
-
-function hourLabel(h: number): string {
+function fmtClock(t: string) {
+  const [h, m] = t.split(":").map(Number) as [number, number];
   const ap = h >= 12 ? "PM" : "AM";
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${h12} ${ap}`;
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${ap}`;
 }
-
-// Label for a blocked-date chip, built from a "YYYY-MM-DD" without TZ drift.
-function ymdLabel(ymd: string): string {
-  const [y, m, d] = ymd.split("-").map(Number);
-  const date = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, d ?? 1, 12));
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "UTC",
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  }).format(date);
+function dayKey(iso: string, tz: string) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
 }
-
-// ---- Local state shapes -----------------------------------------------------
-
-interface DayHours {
-  dayOfWeek: number; // 0 = Mon ... 6 = Sun
-  open: boolean;
-  opensAt: string;
-  closesAt: string;
-}
-
-function seedHours(ranges: AvailabilityRange[]): DayHours[] {
-  return Array.from({ length: 7 }, (_, i) => {
-    const r = ranges.find((x) => x.dayOfWeek === i);
-    return r
-      ? { dayOfWeek: i, open: true, opensAt: r.opensAt, closesAt: r.closesAt }
-      : { dayOfWeek: i, open: false, opensAt: "11:00", closesAt: "23:00" };
-  });
-}
-
-// The seven columns of the current week, in venue-local time.
-interface WeekDay {
-  index: number; // 0 = Mon ... 6 = Sun
-  ymd: string;
-  dom: number;
-  isToday: boolean;
-}
-
-function computeWeek(nowMs: number): { todayYmd: string; days: WeekDay[] } {
-  const todayYmd = venueYmd(new Date(nowMs));
-  const [ty, tm, td] = todayYmd.split("-").map(Number);
-  const anchor = new Date(Date.UTC(ty ?? 2026, (tm ?? 1) - 1, td ?? 1, 12));
-  const mon0 = (anchor.getUTCDay() + 6) % 7; // 0 = Mon
-  const monday = new Date(anchor);
-  monday.setUTCDate(anchor.getUTCDate() - mon0);
-
-  const days = Array.from({ length: 7 }, (_, i): WeekDay => {
-    const d = new Date(monday);
-    d.setUTCDate(monday.getUTCDate() + i);
-    const ymd = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(
-      d.getUTCDate(),
-    ).padStart(2, "0")}`;
-    return { index: i, ymd, dom: d.getUTCDate(), isToday: ymd === todayYmd };
-  });
-  return { todayYmd, days };
-}
-
-// ============================================================================
 
 export function CalendarScreen() {
-  const availability = useAsync(getAvailability, []);
-  const bookings = useAsync(getUpcomingBookings, []);
-  const venue = useAsync(getVenue, []);
+  const { venue } = useSession();
+  const tz = venue?.timezone ?? "America/New_York";
+  const av = useAsync(() => (venue ? getAvailability(venue.id) : Promise.resolve({ hours: [], overrides: [] })), [venue?.id]);
+  const bk = useAsync(() => (venue ? listBookings(venue.id) : Promise.resolve([])), [venue?.id]);
 
-  // Local-only state, seeded once from the loaded data.
-  const [hours, setHours] = useState<DayHours[] | null>(null);
-  const [paused, setPaused] = useState<boolean | null>(null);
-  const [blocked, setBlocked] = useState<string[]>([]);
+  const [openDays, setOpenDays] = useState<boolean[]>(Array(7).fill(false));
+  const [blocked, setBlocked] = useState<{ id: string; date: string }[]>([]);
   const [blockDate, setBlockDate] = useState("");
-
-  // A "now" timestamp that ticks each minute so the marker stays live.
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
-    if (hours === null && availability.data) setHours(seedHours(availability.data));
-  }, [availability.data, hours]);
+    if (!av.data) return;
+    const days = Array(7).fill(false);
+    for (const h of av.data.hours) days[h.day_of_week] = true;
+    setOpenDays(days);
+    setBlocked(av.data.overrides.filter((o) => o.is_closed).map((o) => ({ id: o.id, date: o.date })));
+  }, [av.data]);
+  useEffect(() => { if (venue) setPaused(!venue.acceptingBookings); }, [venue?.id]);
 
-  useEffect(() => {
-    if (paused === null && venue.data) setPaused(!venue.data.acceptingBookings);
-  }, [venue.data, paused]);
+  if (!venue || av.loading || bk.loading) return <div className="scr-cal"><p style={{ color: "var(--muted)" }}>Loading calendar…</p></div>;
 
-  useEffect(() => {
-    const id = setInterval(() => setNowMs(Date.now()), 60_000);
-    return () => clearInterval(id);
-  }, []);
+  const bookings = (bk.data ?? []).filter((b) => !["declined", "cancelled", "expired"].includes(b.status));
+  const stdRange = av.data?.hours[0] ? { opens: av.data.hours[0].opens_at, closes: av.data.hours[0].closes_at } : { opens: "11:00", closes: "23:00" };
+  const hoursLabel = `${fmtClock(stdRange.opens)} – ${fmtClock(stdRange.closes)}`;
 
-  const week = useMemo(() => computeWeek(nowMs), [nowMs]);
-  const nowFrac = venueFractionalHour(new Date(nowMs));
+  const todayKey = dayKey(new Date().toISOString(), tz);
+  const nextLive = [...bookings].filter((b) => LIVE.has(b.status)).sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0];
+  const anchorKey = dayKey(nextLive?.starts_at ?? bookings[bookings.length - 1]?.starts_at ?? new Date().toISOString(), tz);
+  const [ay, am, ad] = anchorKey.split("-").map(Number) as [number, number, number];
+  const anchorUTC = new Date(Date.UTC(ay, am - 1, ad));
+  const mondayOffset = (anchorUTC.getUTCDay() + 6) % 7;
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(anchorUTC);
+    d.setUTCDate(d.getUTCDate() - mondayOffset + i);
+    const key = new Intl.DateTimeFormat("en-CA", { timeZone: "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+    return { key, dow: i, dowLabel: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i], dd: d.getUTCDate(), today: key === todayKey };
+  });
+  const weekLabel = `${new Date(Date.UTC(ay, am - 1, ad - mondayOffset)).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })} – ${new Date(Date.UTC(ay, am - 1, ad - mondayOffset + 6)).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })}`;
 
-  function toggleDay(dayOfWeek: number) {
-    setHours((prev) =>
-      prev
-        ? prev.map((d) => (d.dayOfWeek === dayOfWeek ? { ...d, open: !d.open } : d))
-        : prev,
-    );
+  async function toggleDay(i: number, open: boolean) {
+    const next = [...openDays]; next[i] = open; setOpenDays(next);
+    if (open) await supabase.from("availability_hours").insert({ venue_id: venue!.id, day_of_week: i, opens_at: stdRange.opens, closes_at: stdRange.closes });
+    else await supabase.from("availability_hours").delete().eq("venue_id", venue!.id).eq("day_of_week", i);
   }
-
-  function setDayTime(dayOfWeek: number, field: "opensAt" | "closesAt", value: string) {
-    setHours((prev) =>
-      prev ? prev.map((d) => (d.dayOfWeek === dayOfWeek ? { ...d, [field]: value } : d)) : prev,
-    );
-  }
-
-  function addBlock() {
-    if (blockDate && !blocked.includes(blockDate)) {
-      setBlocked((prev) => [...prev, blockDate].sort());
-    }
+  async function addBlocked() {
+    if (!blockDate || blocked.some((b) => b.date === blockDate)) return;
+    const { data, error } = await supabase.from("availability_overrides").insert({ venue_id: venue!.id, date: blockDate, is_closed: true }).select("id,date").single();
+    if (error) return alert(error.message);
+    setBlocked((b) => [...b, { id: data!.id, date: data!.date }].sort((x, y) => x.date.localeCompare(y.date)));
     setBlockDate("");
   }
-
-  function removeBlock(ymd: string) {
-    setBlocked((prev) => prev.filter((b) => b !== ymd));
+  async function unblock(id: string) {
+    await supabase.from("availability_overrides").delete().eq("id", id);
+    setBlocked((b) => b.filter((x) => x.id !== id));
   }
-
-  const isPaused = paused ?? false;
+  async function togglePause() {
+    const next = !paused; setPaused(next);
+    await supabase.from("venues").update({ accepting_bookings: !next }).eq("id", venue!.id);
+  }
+  const blockLabel = (iso: string) => new Date(iso + "T00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="scr-cal">
+      <header className="topbar">
         <div>
-          <h1 className="font-display text-3xl font-semibold text-ink">Calendar</h1>
-          <p className="mt-1 text-muted-dark">
-            Set your hours, block dates, and see every booking on one surface.
-          </p>
+          <h1 className="greet">Calendar</h1>
+          <div className="sub">Set your hours, block dates, and see every booking on one surface.</div>
         </div>
-        <button
-          type="button"
-          onClick={() => setPaused((p) => !(p ?? false))}
-          aria-pressed={isPaused}
-          className={cn(
-            "inline-flex h-11 items-center gap-2 rounded-md border px-4 text-sm font-bold text-ink transition-colors",
-            isPaused
-              ? "border-primary/45 bg-primary/10 hover:bg-primary/15"
-              : "border-divider bg-card hover:bg-cream",
-          )}
-        >
-          <span
-            className={cn("h-2.5 w-2.5 rounded-full", isPaused ? "bg-primary" : "bg-success")}
-          />
-          {isPaused ? "Paused" : "Accepting bookings"}
+        <button className={`btn-pause${paused ? " paused" : ""}`} onClick={togglePause}>
+          <span className="dot" /> {paused ? "Paused" : "Accepting bookings"}
         </button>
       </header>
 
-      {isPaused ? (
-        <Card className="border-primary/40 bg-primary/5">
-          <div className="flex items-start gap-3">
-            <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/20 text-xs font-bold text-primary-dark">
-              !
-            </span>
-            <p className="text-sm text-ink">
-              <span className="font-semibold">New bookings paused.</span> Crews cannot book you
-              until you switch back on. Bookings already confirmed stay on your calendar.
-            </p>
-          </div>
-        </Card>
-      ) : null}
+      <div className={`pause-banner${paused ? " show" : ""}`}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5h1.5v5M13 9.5h1.5v5" /></svg>
+        <span><b>New bookings paused.</b> Crews can't book you until you switch back on. Bookings already confirmed stay on your calendar.</span>
+      </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
-        {/* ---- Weekly-hours editor + date blocking ---- */}
-        <Card className="p-0">
-          <div className="border-b border-divider px-5 py-4">
-            <h2 className="font-display text-lg font-semibold text-ink">Weekly hours</h2>
-            <p className="mt-0.5 text-xs text-muted">Toggle a day to open or close it.</p>
-          </div>
-
-          <div className="px-5 py-2">
-            {(hours ?? []).map((d) => (
-              <div
-                key={d.dayOfWeek}
-                className="flex items-center gap-3 border-t border-divider py-3 first:border-t-0"
-              >
-                <Toggle
-                  checked={d.open}
-                  onChange={() => toggleDay(d.dayOfWeek)}
-                  label={`${DAY_NAMES[d.dayOfWeek]} open`}
-                />
-                <span
-                  className={cn(
-                    "w-16 shrink-0 text-sm font-semibold",
-                    d.open ? "text-ink" : "text-muted",
-                  )}
-                >
-                  {DAY_SHORT[d.dayOfWeek]}
-                </span>
-                {d.open ? (
-                  <div className="ml-auto flex items-center gap-1.5">
-                    <input
-                      type="time"
-                      aria-label={`${DAY_NAMES[d.dayOfWeek]} opens at`}
-                      value={d.opensAt}
-                      onChange={(e) => setDayTime(d.dayOfWeek, "opensAt", e.target.value)}
-                      className="h-9 rounded-md border border-divider bg-card px-2 text-xs text-ink tabular-nums focus-visible:border-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/30"
-                    />
-                    <span className="text-xs text-muted">to</span>
-                    <input
-                      type="time"
-                      aria-label={`${DAY_NAMES[d.dayOfWeek]} closes at`}
-                      value={d.closesAt}
-                      onChange={(e) => setDayTime(d.dayOfWeek, "closesAt", e.target.value)}
-                      className="h-9 rounded-md border border-divider bg-card px-2 text-xs text-ink tabular-nums focus-visible:border-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/30"
-                    />
-                  </div>
-                ) : (
-                  <span className="ml-auto text-sm text-muted">Closed</span>
-                )}
-              </div>
-            ))}
-          </div>
-
-          <div className="border-t border-divider px-5 py-4">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
-              Block a date
-            </p>
-            <div className="flex gap-2">
-              <input
-                type="date"
-                aria-label="Date to block"
-                value={blockDate}
-                onChange={(e) => setBlockDate(e.target.value)}
-                className="h-11 min-w-0 flex-1 rounded-md border border-divider bg-card px-3 text-sm text-ink focus-visible:border-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/30"
-              />
-              <Button variant="secondary" onClick={addBlock} disabled={!blockDate}>
-                Block
-              </Button>
-            </div>
-
-            {blocked.length > 0 ? (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {blocked.map((ymd) => (
-                  <span
-                    key={ymd}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-divider bg-cream py-1 pl-3 pr-1.5 text-xs text-ink"
-                  >
-                    {ymdLabel(ymd)}
-                    <button
-                      type="button"
-                      onClick={() => removeBlock(ymd)}
-                      aria-label={`Unblock ${ymdLabel(ymd)}`}
-                      className="flex h-4 w-4 items-center justify-center rounded-full text-muted hover:bg-error/10 hover:text-error"
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <p className="mt-3 text-xs text-muted">
-                No blocked dates. Holidays and private events go here.
-              </p>
-            )}
-          </div>
-
-          <p className="border-t border-divider px-5 py-3 text-xs text-muted">
-            Changes are saved locally for now.
-          </p>
-        </Card>
-
-        {/* ---- Week grid ---- */}
-        <Card className="p-0">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-divider px-5 py-4">
+      <section className="layout">
+        <div className="panel">
+          <div className="panel-head"><div><h2 className="pt">Weekly hours</h2><div className="ps">Toggle a day to open or close it</div></div></div>
+          <div className="ed-body">
             <div>
-              <h2 className="font-display text-lg font-semibold text-ink">This week</h2>
-              <p className="mt-0.5 text-xs text-muted">{formatWeekRange(week.days)}</p>
-            </div>
-            <div className="flex items-center gap-4 text-xs text-muted">
-              <span className="inline-flex items-center gap-1.5">
-                <i className="h-2.5 w-2.5 rounded-sm bg-secondary/30" />
-                Confirmed
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <i className="h-2.5 w-2.5 rounded-sm bg-primary/30" />
-                Awaiting you
-              </span>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto px-3 pb-4 pt-1">
-            <div className="min-w-[520px] md:min-w-0">
-              {/* Column headers */}
-              <div
-                className="grid"
-                style={{ gridTemplateColumns: "52px repeat(7, minmax(0, 1fr))" }}
-              >
-                <div />
-                {week.days.map((d) => (
-                  <div key={d.ymd} className="border-b border-divider pb-2.5 pt-1.5 text-center">
-                    <div
-                      className={cn(
-                        "text-[11px] font-medium uppercase tracking-wide",
-                        d.isToday ? "text-secondary" : "text-muted",
-                      )}
-                    >
-                      {DAY_SHORT[d.index]}
-                    </div>
-                    <div
-                      className={cn(
-                        "mx-auto mt-1 flex h-6 w-6 items-center justify-center rounded-full text-sm font-semibold tabular-nums",
-                        d.isToday ? "bg-secondary text-card" : "text-ink",
-                      )}
-                    >
-                      {d.dom}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Grid body */}
-              <div
-                className="grid"
-                style={{ gridTemplateColumns: "52px repeat(7, minmax(0, 1fr))" }}
-              >
-                {/* Hour gutter */}
-                <div className="relative" style={{ height: TOTAL }}>
-                  {Array.from({ length: CAL_END - CAL_START + 1 }, (_, i) => CAL_START + i).map(
-                    (h) => (
-                      <div
-                        key={h}
-                        className="absolute right-2 -translate-y-1/2 whitespace-nowrap text-[10px] text-muted"
-                        style={{ top: (h - CAL_START) * ROW }}
-                      >
-                        {hourLabel(h)}
-                      </div>
-                    ),
-                  )}
+              {DAY_NAMES.map((dn, i) => (
+                <div className={`ed-day${openDays[i] ? "" : " off"}`} key={dn}>
+                  <label className="toggle">
+                    <input type="checkbox" checked={openDays[i]} aria-label={`${dn} open`} onChange={(e) => toggleDay(i, e.target.checked)} />
+                    <span className="track" /><span className="knob" />
+                  </label>
+                  <span className="ed-name">{dn}</span>
+                  <span className="ed-hours">{openDays[i] ? hoursLabel : "Closed"}</span>
                 </div>
+              ))}
+            </div>
+            <div className="ed-sub">Block a date</div>
+            <div className="ed-block">
+              <input type="date" value={blockDate} aria-label="Date to block" onChange={(e) => setBlockDate(e.target.value)} />
+              <button className="btn-block" onClick={addBlocked}>Block</button>
+            </div>
+            <div className="blocked-list">
+              {blocked.map((o) => (
+                <span className="chip" key={o.id}>{blockLabel(o.date)}<button aria-label={`Unblock ${blockLabel(o.date)}`} onClick={() => unblock(o.id)}>×</button></span>
+              ))}
+            </div>
+            {blocked.length === 0 && <div className="ed-empty">No blocked dates. Holidays and private events go here.</div>}
+          </div>
+        </div>
 
-                {week.days.map((d) => {
-                  const dh =
-                    (hours ?? []).find((x) => x.dayOfWeek === d.index) ?? {
-                      dayOfWeek: d.index,
-                      open: false,
-                      opensAt: "11:00",
-                      closesAt: "23:00",
-                    };
-                  const isBlocked = blocked.includes(d.ymd);
-                  return (
-                    <DayColumn
-                      key={d.ymd}
-                      day={d}
-                      hours={dh}
-                      blocked={isBlocked}
-                      bookings={bookings.data ?? []}
-                      nowFrac={nowFrac}
-                    />
-                  );
-                })}
+        <div className="panel">
+          <div className="panel-head">
+            <div><h2 className="pt">{week.some((d) => d.today) ? "This week" : "Booking week"}</h2><div className="ps">{weekLabel}</div></div>
+            <div className="legend"><span><i className="c" />Confirmed</span><span><i className="n" />New request</span></div>
+          </div>
+          <div className="cal-wrap">
+            <div className="cal-head">
+              <div />
+              {week.map((d, i) => {
+                const isClosed = !openDays[d.dow] || blocked.some((b) => b.date === d.key);
+                return (
+                  <div className={`dh${d.today ? " today" : ""}${isClosed ? " closed" : ""}`} key={i}>
+                    <div className="dow">{d.dowLabel}</div><div className="dd num">{d.dd}</div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="cal-body">
+              <div className="cal-hours">
+                {hourRows.map((h) => { const f = fmtHour(h); return <div className="hr" style={{ top: `${(h - CAL_START) * HR}px` }} key={h}>{f.t} {f.m}</div>; })}
               </div>
+              {week.map((d, i) => {
+                const isClosed = !openDays[d.dow] || blocked.some((b) => b.date === d.key);
+                const dayBookings = bookings.filter((b) => dayKey(b.starts_at, tz) === d.key);
+                return (
+                  <div className={`cal-col${d.today ? " today" : ""}${isClosed ? " closed" : ""}`} key={i}>
+                    {isClosed ? (
+                      <span className="closed-tag">Closed</span>
+                    ) : (
+                      <>
+                        {dayBookings.map((b) => {
+                          const start = localHourFloat(b.starts_at, tz);
+                          const dur = b.offering ? b.offering.duration_minutes / 60 : 1;
+                          const f = fmtHour(start);
+                          const isNew = b.status === "pending";
+                          return (
+                            <div className={`ev${isNew ? " new" : ""}`} style={{ top: `${(start - CAL_START) * HR}px`, height: `${Math.max(dur * HR - 3, 18)}px` }} key={b.id}>
+                              <span className="et">{f.t}{isNew && <span className="ntag">NEW</span>}</span>
+                              <span className="er">{(b.offering?.name ?? "Booking").replace("The ", "")} · {b.party_size}</span>
+                            </div>
+                          );
+                        })}
+                        {d.today && <div className="now" style={{ top: `${(localHourFloat(new Date().toISOString(), tz) - CAL_START) * HR}px` }} />}
+                      </>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
-        </Card>
-      </div>
-    </div>
-  );
-}
-
-// ---- Sub-components ---------------------------------------------------------
-
-function formatWeekRange(days: WeekDay[]): string {
-  const first = days[0];
-  const last = days[days.length - 1];
-  if (!first || !last) return "";
-  return `${ymdLabel(first.ymd)} to ${ymdLabel(last.ymd)}`;
-}
-
-function Toggle({
-  checked,
-  onChange,
-  label,
-}: {
-  checked: boolean;
-  onChange: () => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={onChange}
-      className={cn(
-        "relative h-6 w-10 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40",
-        checked ? "bg-secondary" : "bg-divider",
-      )}
-    >
-      <span
-        className={cn(
-          "absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-card shadow-sm transition-transform",
-          checked ? "translate-x-4" : "translate-x-0",
-        )}
-      />
-    </button>
-  );
-}
-
-function DayColumn({
-  day,
-  hours,
-  blocked,
-  bookings,
-  nowFrac,
-}: {
-  day: WeekDay;
-  hours: DayHours;
-  blocked: boolean;
-  bookings: BookingSummary[];
-  nowFrac: number;
-}) {
-  const closed = !hours.open || blocked;
-  const openH = parseHmm(hours.opensAt);
-  const closeH = parseHmm(hours.closesAt);
-
-  // Shaded hours before opening and after closing, clamped to the window.
-  const topShade = Math.max(0, Math.min(openH, CAL_END) - CAL_START) * ROW;
-  const botStart = Math.max(CAL_START, Math.min(closeH, CAL_END));
-  const botShade = Math.max(0, CAL_END - botStart) * ROW;
-
-  const dayBookings = closed
-    ? []
-    : bookings.filter((b) => venueYmd(new Date(b.startsAt)) === day.ymd);
-
-  return (
-    <div
-      className={cn(
-        "relative border-l border-divider last:border-r",
-        day.isToday && !closed && "bg-secondary/[0.04]",
-        closed && "bg-muted/[0.06]",
-      )}
-      style={{
-        height: TOTAL,
-        backgroundImage: closed
-          ? undefined
-          : "repeating-linear-gradient(to bottom, #ECE4D8 0 1px, transparent 1px 48px)",
-      }}
-    >
-      {closed ? (
-        <span className="absolute left-1/2 top-2.5 -translate-x-1/2 text-[10px] tracking-wide text-muted">
-          {blocked ? "Blocked" : "Closed"}
-        </span>
-      ) : (
-        <>
-          {topShade > 0 ? (
-            <div className="absolute inset-x-0 top-0 bg-muted/[0.06]" style={{ height: topShade }} />
-          ) : null}
-          {botShade > 0 ? (
-            <div
-              className="absolute inset-x-0 bg-muted/[0.06]"
-              style={{ top: TOTAL - botShade, height: botShade }}
-            />
-          ) : null}
-
-          {dayBookings.map((b) => (
-            <BookingBlock key={b.id} booking={b} />
-          ))}
-
-          {day.isToday && nowFrac >= CAL_START && nowFrac <= CAL_END ? (
-            <div
-              className="absolute inset-x-0 z-10 border-t-2 border-primary"
-              style={{ top: (nowFrac - CAL_START) * ROW }}
-            >
-              <span className="absolute -left-1 -top-[5px] h-2 w-2 rounded-full bg-primary" />
-            </div>
-          ) : null}
-        </>
-      )}
-    </div>
-  );
-}
-
-function BookingBlock({ booking }: { booking: BookingSummary }) {
-  const startFrac = venueFractionalHour(new Date(booking.startsAt));
-  const endFrac = booking.endsAt
-    ? venueFractionalHour(new Date(booking.endsAt))
-    : startFrac + 1;
-
-  const top = (Math.max(CAL_START, startFrac) - CAL_START) * ROW;
-  const rawHeight = (Math.min(CAL_END, endFrac) - Math.max(CAL_START, startFrac)) * ROW;
-  const height = Math.max(22, rawHeight - 3);
-
-  const isPending = booking.status === "pending";
-  const name = booking.offeringName.replace(/^The /, "");
-
-  return (
-    <div
-      className={cn(
-        "absolute left-1 right-1 overflow-hidden rounded-lg border-l-[3px] px-1.5 py-1",
-        isPending ? "border-primary bg-primary/[0.14]" : "border-secondary bg-secondary/[0.12]",
-      )}
-      style={{ top, height }}
-      title={`${formatTime(booking.startsAt)} · ${booking.offeringName} · ${booking.partySize} guests`}
-    >
-      <div className="flex items-center gap-1 text-[11px] font-bold leading-tight text-ink">
-        <span>{formatTime(booking.startsAt)}</span>
-        {isPending ? (
-          <span className="ml-auto rounded-full border border-primary/50 px-1 text-[8px] font-bold uppercase tracking-wide text-primary-dark">
-            New
-          </span>
-        ) : null}
-      </div>
-      <div className="mt-0.5 truncate text-[10px] leading-tight text-ink">
-        {name} · {booking.partySize}
-      </div>
+        </div>
+      </section>
     </div>
   );
 }

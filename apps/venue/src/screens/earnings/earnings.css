@@ -1,0 +1,101 @@
+/* V9 — Earnings content. Ported verbatim from
+   design/screens/venue-earnings/index.html, scoped under .scr-earn.
+   Shell in app/shell.css; main max-width 1180 set via prop. */
+
+.scr-earn .topbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+.scr-earn .topbar .greet { font-family: var(--font-display); font-weight: 600; font-size: 27px; color: var(--ink); line-height: 1.15; }
+.scr-earn .topbar .sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
+
+/* ===== Connect-bank hero ===== */
+.scr-earn .connect { position: relative; overflow: hidden; margin-bottom: 22px; padding: 24px 26px; background: var(--card); border: 0.5px solid var(--divider); border-radius: var(--radius-card); box-shadow: var(--shadow-card); display: flex; align-items: center; gap: 24px; }
+.scr-earn .connect::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--primary); }
+.scr-earn .connect.connected::before { background: var(--success); }
+.scr-earn .connect.connected { background: rgba(61, 128, 96, 0.06); border-color: rgba(61, 128, 96, 0.30); }
+.scr-earn .connect-icon { flex: 0 0 auto; width: 54px; height: 54px; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: rgba(226, 105, 62, 0.12); color: var(--primary); }
+.scr-earn .connect.connected .connect-icon { background: rgba(61, 128, 96, 0.14); color: var(--success); }
+.scr-earn .connect-icon svg { width: 26px; height: 26px; stroke-width: 1.7; }
+.scr-earn .connect-body { flex: 1 1 auto; min-width: 0; }
+.scr-earn .connect-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--primary); margin-bottom: 6px; }
+.scr-earn .connect.connected .connect-eyebrow { color: var(--success); }
+.scr-earn .connect-title { font-family: var(--font-display); font-weight: 600; font-size: 21px; color: var(--ink); line-height: 1.2; }
+.scr-earn .connect-text { font-size: 14px; color: var(--muted); margin-top: 7px; max-width: 62ch; }
+.scr-earn .connect-text b { color: var(--ink); font-weight: 700; }
+.scr-earn .connect-actions { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.scr-earn .btn-stripe { display: inline-flex; align-items: center; gap: 9px; height: 48px; padding: 0 20px; cursor: pointer; background: var(--primary); color: var(--ink); font-family: var(--font-body); font-weight: 700; font-size: 15px; border: none; border-radius: var(--radius-button); transition: filter .14s; }
+.scr-earn .btn-stripe:hover { filter: brightness(0.97); }
+.scr-earn .btn-stripe:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.scr-earn .btn-stripe svg { width: 17px; height: 17px; stroke-width: 2; }
+.scr-earn .connect-note { font-size: 12px; color: var(--muted); }
+.scr-earn .connect-done { display: none; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; color: var(--success); }
+.scr-earn .connect-done svg { width: 18px; height: 18px; stroke-width: 2.2; }
+.scr-earn .connect.connected .btn-stripe, .scr-earn .connect.connected .connect-note { display: none; }
+.scr-earn .connect.connected .connect-done { display: flex; }
+
+/* ===== Summary rail / KPI strip ===== */
+.scr-earn .kpis { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 16px; margin-bottom: 22px; align-items: stretch; }
+.scr-earn .kpi { background: var(--card); border: 0.5px solid var(--divider); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 18px 20px 18px; display: flex; flex-direction: column; }
+.scr-earn .kpi .kl { font-size: 11px; font-weight: 500; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.scr-earn .kpi .kn { font-family: var(--font-body); font-weight: 700; font-size: 32px; color: var(--ink); line-height: 1; margin: 12px 0 8px; }
+.scr-earn .kpi .kd { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 5px; margin-top: auto; }
+.scr-earn .kpi.hero { background: var(--secondary); border-color: var(--secondary); }
+.scr-earn .kpi.hero .kl { color: rgba(255, 255, 255, 0.82); }
+.scr-earn .kpi.hero .kn { font-size: 52px; color: #fff; margin: 14px 0 10px; }
+.scr-earn .kpi.hero .kd { color: rgba(255, 255, 255, 0.85); }
+.scr-earn .btn-payout { display: none; margin-top: 14px; align-self: flex-start; align-items: center; gap: 8px; height: 42px; padding: 0 16px; cursor: pointer; background: var(--primary); color: var(--ink); font-family: var(--font-body); font-weight: 700; font-size: 14px; border: none; border-radius: var(--radius-button); transition: filter .14s; }
+.scr-earn .btn-payout.show { display: inline-flex; }
+.scr-earn .btn-payout:hover { filter: brightness(0.97); }
+.scr-earn .btn-payout:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.scr-earn .btn-payout svg { width: 15px; height: 15px; stroke-width: 2; }
+.scr-earn .payout-locked { display: flex; align-items: center; gap: 7px; margin-top: 14px; font-size: 12px; color: rgba(255, 255, 255, 0.78); }
+.scr-earn .payout-locked svg { width: 14px; height: 14px; stroke-width: 2; }
+.scr-earn .kpi.hero.connected .payout-locked { display: none; }
+
+/* ===== Panels & history table ===== */
+.scr-earn .panel { background: var(--card); border: 0.5px solid var(--divider); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden; margin-bottom: 22px; }
+.scr-earn .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px 14px; }
+.scr-earn .panel-head .pt { font-family: var(--font-display); font-weight: 600; font-size: 18px; color: var(--ink); }
+.scr-earn .panel-head .ps { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+.scr-earn .pay-table { width: 100%; border-collapse: collapse; }
+.scr-earn .pay-table thead th { font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); text-align: left; padding: 6px 22px 12px; border-bottom: 0.5px solid var(--divider); }
+.scr-earn .pay-table th.r, .scr-earn .pay-table td.r { text-align: right; }
+.scr-earn .pay-table tbody td { padding: 15px 22px; border-bottom: 0.5px solid var(--divider); font-size: 14px; color: var(--ink); vertical-align: middle; }
+.scr-earn .pay-table tbody tr:hover { background: var(--bg); }
+.scr-earn .pay-date { font-weight: 700; color: var(--ink); }
+.scr-earn .pay-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.scr-earn .pay-amt { font-weight: 700; color: var(--ink); }
+.scr-earn .pay-table tfoot td { padding: 16px 22px; font-size: 14px; }
+.scr-earn .pay-table tfoot .tot-l { font-weight: 700; color: var(--ink); }
+.scr-earn .pay-table tfoot .tot-v { font-family: var(--font-body); font-weight: 700; font-size: 18px; color: var(--ink); }
+.scr-earn .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.03em; padding: 4px 10px; border-radius: var(--radius-pill); }
+.scr-earn .pill i { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; }
+.scr-earn .pill.paid { background: rgba(61, 128, 96, 0.14); color: var(--success); }
+.scr-earn .pill.paid i { background: var(--success); }
+.scr-earn .pill.pending { background: rgba(124, 110, 104, 0.12); color: var(--muted); }
+.scr-earn .pill.pending i { background: var(--muted); }
+
+/* ===== FAQ ===== */
+.scr-earn .faq { padding: 6px 22px 20px; }
+.scr-earn .faq-row { display: flex; gap: 13px; padding: 15px 0; border-top: 0.5px solid var(--divider); }
+.scr-earn .faq-row:first-child { border-top: none; }
+.scr-earn .faq-ic { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 10px; background: rgba(45, 106, 79, 0.10); color: var(--secondary); display: flex; align-items: center; justify-content: center; }
+.scr-earn .faq-ic svg { width: 18px; height: 18px; stroke-width: 1.7; }
+.scr-earn .faq-q { font-size: 14px; font-weight: 700; color: var(--ink); }
+.scr-earn .faq-a { font-size: 13.5px; color: var(--muted); margin-top: 3px; max-width: 72ch; }
+.scr-earn .faq-a b { color: var(--ink); font-weight: 700; }
+
+@media (max-width: 1080px) {
+  .scr-earn .kpis { grid-template-columns: 1fr 1fr; }
+  .scr-earn .kpi.hero { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .scr-earn .topbar { flex-direction: column; align-items: flex-start; }
+  .scr-earn .connect { flex-direction: column; align-items: flex-start; gap: 18px; }
+  .scr-earn .connect-actions { align-items: flex-start; width: 100%; }
+  .scr-earn .btn-stripe { width: 100%; justify-content: center; }
+  .scr-earn .pay-wrap { overflow-x: auto; }
+  .scr-earn .pay-table { min-width: 560px; }
+}
+@media (max-width: 520px) {
+  .scr-earn .kpis { grid-template-columns: 1fr; }
+}

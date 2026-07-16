@@ -1,501 +1,216 @@
-// Screen V10 — Settings. One scrolling column of section cards, each its own
-// edit-and-save context: the Save button stays quiet (disabled) until a field in
-// that section changes, then becomes active. Framed as editing existing values,
-// not first-time entry. Same Golden Hour shell as the rest of the app.
 import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
-import { Button, cn } from "@aventure/shared/design";
-import { useAsync } from "../../lib/useAsync.js";
-import { getVenue, getOfferings, getAvailability } from "../../data/repo.js";
-import { formatMoney } from "../../lib/format.js";
-import { Card } from "../../components/ui.js";
-import { Field } from "../../onboarding/components/Field.js";
+import { useNavigate } from "react-router-dom";
+import { useSession } from "../../lib/session";
+import { useAsync } from "../../lib/useAsync";
+import { getAvailability, listOfferings, type OfferingRow } from "../../data/queries";
+import { supabase } from "../../lib/supabase";
+import "./settings.css";
 
-// 0 = Monday ... 6 = Sunday (matches AvailabilityRange.dayOfWeek).
-const DAY_NAMES = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday",
-];
+// V10 — Settings. Real venue basics, offerings, availability, and account, all
+// read from Supabase and saved back per section. Pause + logout are real.
+type Section = "basics" | "offerings" | "availability" | "account";
+const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-// "23:00" -> "11:00 PM"
-function to12h(hhmm: string): string {
-  const [h = 0, m = 0] = hhmm.split(":").map((n) => parseInt(n, 10));
-  const ampm = h < 12 ? "AM" : "PM";
-  const hr = h % 12 || 12;
-  return `${hr}:${String(m).padStart(2, "0")} ${ampm}`;
-}
-
-// ---- Local-edit hook --------------------------------------------------------
-// Seeds a draft + baseline from async-loaded data, exposes a dirty flag (draft
-// differs from the last saved baseline), and a save() that commits the baseline
-// and flashes a brief "Saved" affordance. No backend — state lives here.
-function useEditable<T>(loaded: T | null) {
-  const [draft, setDraft] = useState<T | null>(null);
-  const [baseline, setBaseline] = useState<T | null>(null);
-  const [justSaved, setJustSaved] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    if (loaded !== null && draft === null) {
-      setDraft(loaded);
-      setBaseline(loaded);
-    }
-  }, [loaded, draft]);
-
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
-
-  const dirty =
-    draft !== null &&
-    baseline !== null &&
-    JSON.stringify(draft) !== JSON.stringify(baseline);
-
-  function update(next: T) {
-    setDraft(next);
-    setJustSaved(false);
-  }
-
-  function save() {
-    setBaseline(draft);
-    setJustSaved(true);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setJustSaved(false), 2200);
-  }
-
-  return { draft, dirty, justSaved, update, save };
+function fmtClock(t: string) {
+  const [h, m] = t.split(":").map(Number) as [number, number];
+  const ap = h >= 12 ? "PM" : "AM";
+  const h12 = h % 12 || 12;
+  return `${h12}:${String(m).padStart(2, "0")} ${ap}`;
 }
 
 export function SettingsScreen() {
-  const venue = useAsync(getVenue, []);
-  const offerings = useAsync(getOfferings, []);
-  const availability = useAsync(getAvailability, []);
+  const navigate = useNavigate();
+  const { venue, session, signOut } = useSession();
+  const av = useAsync(() => (venue ? getAvailability(venue.id) : Promise.resolve({ hours: [], overrides: [] })), [venue?.id]);
+  const off = useAsync(() => (venue ? listOfferings(venue.id) : Promise.resolve([] as OfferingRow[])), [venue?.id]);
 
-  return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-5">
-      <header>
-        <h1 className="font-display text-3xl font-semibold text-ink">Settings</h1>
-        <p className="mt-1 text-muted-dark">
-          Edit anything you set up during onboarding. Changes save per section.
-        </p>
-      </header>
+  // Editable local copies, seeded from the venue/session once loaded.
+  const [name, setName] = useState("");
+  const [address, setAddress] = useState("");
+  const [contact, setContact] = useState("");
+  const [phone, setPhone] = useState("");
+  const [offerings, setOfferings] = useState<OfferingRow[]>([]);
+  const [openDays, setOpenDays] = useState<boolean[]>(Array(7).fill(false));
+  const [paused, setPaused] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
+  const [pwNew, setPwNew] = useState("");
 
-      <VenueBasicsSection venue={venue.data} />
-      <OfferingsSection offerings={offerings.data} />
-      <AvailabilitySection availability={availability.data} />
-      <AccountSection />
-      <BookingsSection accepting={venue.data?.acceptingBookings ?? null} />
+  const [dirty, setDirty] = useState<Record<Section, boolean>>({ basics: false, offerings: false, availability: false, account: false });
+  const [saved, setSaved] = useState<Record<Section, boolean>>({ basics: false, offerings: false, availability: false, account: false });
+  const timers = useRef<Record<string, number | undefined>>({});
 
-      <div className="pt-1">
-        <Link
-          to="/"
-          className="text-sm font-medium text-error hover:underline"
-        >
-          Log out
-        </Link>
-      </div>
-    </div>
-  );
-}
+  useEffect(() => {
+    if (!venue) return;
+    setName(venue.name);
+    setAddress(venue.addressRaw ?? venue.addressLine1 ?? "");
+    setContact(venue.contactName);
+    setPhone(venue.doorbellPhone);
+    setPaused(!venue.acceptingBookings);
+  }, [venue?.id]);
+  useEffect(() => { if (off.data) setOfferings(off.data); }, [off.data]);
+  useEffect(() => {
+    if (!av.data) return;
+    const days = Array(7).fill(false);
+    for (const h of av.data.hours) days[h.day_of_week] = true;
+    setOpenDays(days);
+  }, [av.data]);
 
-// ---- Section shell ----------------------------------------------------------
-function SectionCard({
-  title,
-  description,
-  children,
-  dirty,
-  justSaved,
-  onSave,
-}: {
-  title: string;
-  description: string;
-  children: ReactNode;
-  dirty?: boolean;
-  justSaved?: boolean;
-  onSave?: () => void;
-}) {
-  return (
-    <Card>
-      <div className="-mx-5 -mt-5 mb-5 border-b border-divider px-5 pb-4">
-        <h2 className="font-display text-lg font-semibold text-ink">{title}</h2>
-        <p className="mt-0.5 text-sm text-muted-dark">{description}</p>
-      </div>
+  const hoursLabel = av.data?.hours[0] ? `${fmtClock(av.data.hours[0].opens_at)} to ${fmtClock(av.data.hours[0].closes_at)}` : "11:00 AM to 11:00 PM";
+  const stdRange = av.data?.hours[0] ? { opens: av.data.hours[0].opens_at, closes: av.data.hours[0].closes_at } : { opens: "11:00", closes: "23:00" };
 
-      <div className="flex flex-col gap-4">{children}</div>
-
-      {onSave ? (
-        <div className="-mx-5 -mb-5 mt-5 flex items-center justify-end gap-3 rounded-b-lg border-t border-divider bg-cream px-5 py-3">
-          {justSaved ? (
-            <span className="mr-auto text-sm font-medium text-success">
-              Saved
-            </span>
-          ) : null}
-          <Button onClick={onSave} disabled={!dirty}>
-            Save changes
-          </Button>
-        </div>
-      ) : null}
-    </Card>
-  );
-}
-
-// ---- Toggle -----------------------------------------------------------------
-function Toggle({
-  on,
-  onChange,
-  label,
-}: {
-  on: boolean;
-  onChange: () => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      onClick={onChange}
-      className={cn(
-        "relative h-6 w-11 shrink-0 rounded-full transition-colors",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 focus-visible:ring-offset-cream",
-        on ? "bg-secondary" : "bg-divider",
-      )}
-    >
-      <span
-        className={cn(
-          "absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-card shadow-sm transition-transform",
-          on ? "translate-x-5" : "translate-x-0",
-        )}
-      />
-    </button>
-  );
-}
-
-// ---- Venue basics -----------------------------------------------------------
-interface BasicsDraft {
-  name: string;
-  city: string;
-  contactName: string;
-  doorbellPhone: string;
-}
-
-function VenueBasicsSection({
-  venue,
-}: {
-  venue: { name: string; city: string; contactName: string; doorbellPhone: string } | null;
-}) {
-  const loaded: BasicsDraft | null = venue
-    ? {
-        name: venue.name,
-        city: venue.city,
-        contactName: venue.contactName,
-        doorbellPhone: venue.doorbellPhone,
-      }
-    : null;
-  const { draft, dirty, justSaved, update, save } = useEditable(loaded);
-
-  return (
-    <SectionCard
-      title="Venue basics"
-      description="What crews and the booking engine see."
-      dirty={dirty}
-      justSaved={justSaved}
-      onSave={save}
-    >
-      {draft ? (
-        <>
-          <Field
-            label="Venue name"
-            value={draft.name}
-            onChange={(e) => update({ ...draft, name: e.target.value })}
-          />
-          <Field
-            label="Address and city"
-            value={draft.city}
-            onChange={(e) => update({ ...draft, city: e.target.value })}
-          />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field
-              label="Contact name"
-              value={draft.contactName}
-              onChange={(e) => update({ ...draft, contactName: e.target.value })}
-            />
-            <Field
-              label="Doorbell SMS number"
-              type="tel"
-              hint="Where a text lands when a crew wants to book."
-              value={draft.doorbellPhone}
-              onChange={(e) => update({ ...draft, doorbellPhone: e.target.value })}
-            />
-          </div>
-        </>
-      ) : (
-        <p className="text-muted-dark">Loading…</p>
-      )}
-    </SectionCard>
-  );
-}
-
-// ---- Offerings and prices ---------------------------------------------------
-interface OfferingDraft {
-  id: string;
-  name: string;
-  groupPriceCents: number;
-  capacity: number;
-}
-
-function OfferingsSection({
-  offerings,
-}: {
-  offerings: { id: string; name: string; groupPriceCents: number; capacity: number }[] | null;
-}) {
-  const loaded: OfferingDraft[] | null = offerings
-    ? offerings.map((o) => ({
-        id: o.id,
-        name: o.name,
-        groupPriceCents: o.groupPriceCents,
-        capacity: o.capacity,
-      }))
-    : null;
-  const { draft, dirty, justSaved, update, save } = useEditable(loaded);
-
-  function patch(id: string, next: Partial<OfferingDraft>) {
-    if (!draft) return;
-    update(draft.map((o) => (o.id === id ? { ...o, ...next } : o)));
+  const markDirty = (s: Section) => { setDirty((d) => ({ ...d, [s]: true })); setSaved((v) => ({ ...v, [s]: false })); };
+  function flashSaved(s: Section) {
+    setDirty((d) => ({ ...d, [s]: false }));
+    setSaved((v) => ({ ...v, [s]: true }));
+    window.clearTimeout(timers.current[s]);
+    timers.current[s] = window.setTimeout(() => setSaved((v) => ({ ...v, [s]: false })), 2200);
   }
 
+  async function saveBasics() {
+    if (!venue) return;
+    const { error } = await supabase.from("venues").update({ name, address_raw: address, contact_name: contact, doorbell_phone: phone }).eq("id", venue.id);
+    if (error) return alert(error.message);
+    flashSaved("basics");
+  }
+  async function saveOfferings() {
+    await Promise.all(offerings.map((o) => supabase.from("offerings").update({ group_price_cents: o.group_price_cents, capacity: o.capacity }).eq("id", o.id)));
+    flashSaved("offerings");
+  }
+  async function saveAvailability() {
+    if (!venue) return;
+    await supabase.from("availability_hours").delete().eq("venue_id", venue.id);
+    const rows = openDays.map((open, dow) => open ? { venue_id: venue.id, day_of_week: dow, opens_at: stdRange.opens, closes_at: stdRange.closes } : null).filter(Boolean);
+    if (rows.length) await supabase.from("availability_hours").insert(rows as object[]);
+    flashSaved("availability");
+  }
+  async function saveAccount() {
+    if (pwNew) {
+      const { error } = await supabase.auth.updateUser({ password: pwNew });
+      if (error) return alert(error.message);
+      setPwNew(""); setPwOpen(false);
+    }
+    flashSaved("account");
+  }
+  async function onLogout() {
+    await signOut();
+    navigate("/login");
+  }
+
+  if (!venue || av.loading || off.loading) return <div className="scr-settings"><div className="wrap"><p style={{ color: "var(--muted)" }}>Loading settings…</p></div></div>;
+
+  const noteCls = (s: Section) => `saved-note${saved[s] ? " show" : ""}`;
+
   return (
-    <SectionCard
-      title="Offerings and prices"
-      description="The experiences you run, what a group pays, and how many fit."
-      dirty={dirty}
-      justSaved={justSaved}
-      onSave={save}
-    >
-      {draft ? (
-        <div className="flex flex-col divide-y divide-divider">
-          {draft.map((o, i) => (
-            <div key={o.id} className={cn("flex flex-col gap-3", i === 0 ? "pb-4" : "py-4")}>
-              <p className="font-medium text-ink">{o.name}</p>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field
-                  label="Group price (dollars)"
-                  type="number"
-                  min={0}
-                  inputMode="numeric"
-                  value={String(o.groupPriceCents / 100)}
-                  onChange={(e) =>
-                    patch(o.id, {
-                      groupPriceCents: Math.round((parseFloat(e.target.value) || 0) * 100),
-                    })
-                  }
-                />
-                <Field
-                  label="Capacity"
-                  type="number"
-                  min={1}
-                  inputMode="numeric"
-                  value={String(o.capacity)}
-                  onChange={(e) =>
-                    patch(o.id, { capacity: Math.max(1, parseInt(e.target.value, 10) || 1) })
-                  }
-                />
+    <div className="scr-settings">
+      <div className="wrap">
+        <header className="topbar">
+          <h1 className="greet">Settings</h1>
+          <div className="sub">Edit anything you set up during onboarding. Changes save per section.</div>
+        </header>
+
+        {/* Venue basics */}
+        <section className="card">
+          <div className="card-head"><h2>Venue basics</h2><div className="cd">What crews and our booking engine see.</div></div>
+          <div className="card-body">
+            <div className="fld"><label htmlFor="vname">Venue name</label><input id="vname" type="text" value={name} onChange={(e) => { setName(e.target.value); markDirty("basics"); }} /></div>
+            <div className="fld"><label htmlFor="vaddr">Address</label><input id="vaddr" type="text" value={address} onChange={(e) => { setAddress(e.target.value); markDirty("basics"); }} /></div>
+            <div className="two">
+              <div className="fld"><label htmlFor="vcontact">Contact name</label><input id="vcontact" type="text" value={contact} onChange={(e) => { setContact(e.target.value); markDirty("basics"); }} /></div>
+              <div className="fld"><label htmlFor="vsms">SMS number for bookings</label><input id="vsms" type="tel" value={phone} onChange={(e) => { setPhone(e.target.value); markDirty("basics"); }} /><span className="help">Where we text you when a crew wants to book.</span></div>
+            </div>
+          </div>
+          <div className="save-row">
+            <span className={noteCls("basics")}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 12l4 4 10-10" /></svg>Saved</span>
+            <button className="btn-save" disabled={!dirty.basics} onClick={saveBasics}>Save changes</button>
+          </div>
+        </section>
+
+        {/* Offerings */}
+        <section className="card">
+          <div className="card-head"><h2>Offerings and prices</h2><div className="cd">The experiences you run, what a group pays, and how many fit.</div></div>
+          <div className="card-body">
+            {offerings.map((o, i) => (
+              <div className="offer" key={o.id}>
+                <div className="oname">{o.name}</div>
+                <div className="ofields">
+                  <div className="ofield"><span className="mini">Group price</span><div className="money"><span className="affix">$</span>
+                    <input type="number" value={Math.round(o.group_price_cents / 100)} min="0"
+                      onChange={(e) => { const v = [...offerings]; v[i] = { ...o, group_price_cents: Number(e.target.value) * 100 }; setOfferings(v); markDirty("offerings"); }} /></div></div>
+                  <div className="ofield"><span className="mini">Capacity</span>
+                    <input type="number" value={o.capacity} min="1"
+                      onChange={(e) => { const v = [...offerings]; v[i] = { ...o, capacity: Number(e.target.value) }; setOfferings(v); markDirty("offerings"); }} /></div>
+                </div>
               </div>
-              <p className="text-xs text-muted-dark">
-                {formatMoney(o.groupPriceCents)} for up to {o.capacity} guests.
-              </p>
-            </div>
-          ))}
-          <div className="pt-4">
-            <Link
-              to="/settings"
-              className="text-sm font-semibold text-secondary hover:underline"
-            >
-              Add or remove an offering
-            </Link>
+            ))}
           </div>
-        </div>
-      ) : (
-        <p className="text-muted-dark">Loading…</p>
-      )}
-    </SectionCard>
-  );
-}
-
-// ---- Availability and hours -------------------------------------------------
-interface DayDraft {
-  dayOfWeek: number;
-  open: boolean;
-  opensAt: string;
-  closesAt: string;
-}
-
-function AvailabilitySection({
-  availability,
-}: {
-  availability: { dayOfWeek: number; opensAt: string; closesAt: string }[] | null;
-}) {
-  const loaded: DayDraft[] | null = availability
-    ? DAY_NAMES.map((_, d) => {
-        const range = availability.find((r) => r.dayOfWeek === d);
-        return {
-          dayOfWeek: d,
-          open: Boolean(range),
-          opensAt: range?.opensAt ?? "11:00",
-          closesAt: range?.closesAt ?? "23:00",
-        };
-      })
-    : null;
-  const { draft, dirty, justSaved, update, save } = useEditable(loaded);
-
-  return (
-    <SectionCard
-      title="Availability and hours"
-      description="Your standard week. For date overrides and the full grid, open the calendar."
-      dirty={dirty}
-      justSaved={justSaved}
-      onSave={save}
-    >
-      {draft ? (
-        <div className="flex flex-col divide-y divide-divider">
-          {draft.map((day, i) => (
-            <div
-              key={day.dayOfWeek}
-              className={cn("flex items-center gap-3", i === 0 ? "pb-3" : "py-3")}
-            >
-              <Toggle
-                on={day.open}
-                label={`${DAY_NAMES[day.dayOfWeek]} open`}
-                onChange={() =>
-                  update(
-                    draft.map((d) =>
-                      d.dayOfWeek === day.dayOfWeek ? { ...d, open: !d.open } : d,
-                    ),
-                  )
-                }
-              />
-              <span
-                className={cn(
-                  "w-24 text-sm font-medium",
-                  day.open ? "text-ink" : "text-muted",
-                )}
-              >
-                {DAY_NAMES[day.dayOfWeek]}
-              </span>
-              <span
-                className={cn(
-                  "ml-auto text-sm tabular-nums",
-                  day.open ? "text-ink" : "text-muted",
-                )}
-              >
-                {day.open
-                  ? `${to12h(day.opensAt)} to ${to12h(day.closesAt)}`
-                  : "Closed"}
-              </span>
-            </div>
-          ))}
-          <div className="pt-4">
-            <Link
-              to="/calendar"
-              className="text-sm font-semibold text-secondary hover:underline"
-            >
-              Open calendar for date overrides
-            </Link>
+          <div className="save-row">
+            <span className={noteCls("offerings")}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 12l4 4 10-10" /></svg>Saved</span>
+            <button className="btn-save" disabled={!dirty.offerings} onClick={saveOfferings}>Save changes</button>
           </div>
-        </div>
-      ) : (
-        <p className="text-muted-dark">Loading…</p>
-      )}
-    </SectionCard>
-  );
-}
+        </section>
 
-// ---- Account ----------------------------------------------------------------
-function AccountSection() {
-  // No email on the venue record yet, so seed a sensible existing value to edit.
-  const { draft, dirty, justSaved, update, save } = useEditable<{ email: string }>({
-    email: "hello@thevault.co",
-  });
-  const [changingPw, setChangingPw] = useState(false);
+        {/* Availability */}
+        <section className="card">
+          <div className="card-head"><h2>Availability and hours</h2><div className="cd">Standard week. For date overrides and the full grid, open the calendar.</div></div>
+          <div className="card-body">
+            {DAY_NAMES.map((dn, i) => (
+              <div className={`day${openDays[i] ? "" : " off"}`} key={dn}>
+                <label className="toggle">
+                  <input type="checkbox" checked={openDays[i]} aria-label={`${dn} open`} onChange={(e) => { const v = [...openDays]; v[i] = e.target.checked; setOpenDays(v); markDirty("availability"); }} />
+                  <span className="track" /><span className="knob" />
+                </label>
+                <span className="dn">{dn}</span>
+                <span className="dh">{openDays[i] ? hoursLabel : "Closed"}</span>
+              </div>
+            ))}
+          </div>
+          <div className="save-row">
+            <span className={noteCls("availability")}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 12l4 4 10-10" /></svg>Saved</span>
+            <button className="btn-save" disabled={!dirty.availability} onClick={saveAvailability}>Save changes</button>
+          </div>
+        </section>
 
-  return (
-    <SectionCard
-      title="Account"
-      description="How you sign in."
-      dirty={dirty}
-      justSaved={justSaved}
-      onSave={save}
-    >
-      {draft ? (
-        <Field
-          label="Email"
-          type="email"
-          value={draft.email}
-          onChange={(e) => update({ email: e.target.value })}
-        />
-      ) : null}
+        {/* Account */}
+        <section className="card">
+          <div className="card-head"><h2>Account</h2><div className="cd">How you sign in.</div></div>
+          <div className="card-body">
+            <div className="fld"><label htmlFor="email">Email</label><input id="email" type="email" value={session?.user.email ?? ""} readOnly /></div>
+            <div className="row-between acct-pw">
+              <div><div className="rt">Password</div><div className="rs">Set a new password below.</div></div>
+              <button className="ghost" type="button" onClick={() => setPwOpen((o) => !o)}>{pwOpen ? "Cancel" : "Change password"}</button>
+            </div>
+            <div className={`pw-extra${pwOpen ? " show" : ""}`}>
+              <div className="two">
+                <div className="fld" style={{ marginBottom: 0 }}><label htmlFor="pw-new">New password</label>
+                  <input id="pw-new" type="password" placeholder="At least 8 characters" value={pwNew} onChange={(e) => { setPwNew(e.target.value); markDirty("account"); }} /></div>
+                <div className="fld" style={{ marginBottom: 0 }}><label htmlFor="pw-confirm">Confirm new password</label>
+                  <input id="pw-confirm" type="password" /></div>
+              </div>
+            </div>
+          </div>
+          <div className="save-row">
+            <span className={noteCls("account")}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 12l4 4 10-10" /></svg>Saved</span>
+            <button className="btn-save" disabled={!dirty.account} onClick={saveAccount}>Save changes</button>
+          </div>
+        </section>
 
-      <div className="flex items-center justify-between gap-4 border-t border-divider pt-4">
-        <div>
-          <p className="font-medium text-ink">Password</p>
-          <p className="text-sm text-muted-dark">Last changed 3 months ago.</p>
-        </div>
-        <Button
-          variant="secondary"
-          size="md"
-          onClick={() => setChangingPw((v) => !v)}
-        >
-          {changingPw ? "Cancel" : "Change password"}
-        </Button>
+        {/* Bookings (pause) */}
+        <section className="card">
+          <div className="card-head"><h2>Bookings</h2><div className="cd">Stop new requests when you are slammed.</div></div>
+          <div className="card-body" style={{ paddingBottom: 18 }}>
+            <div className="row-between">
+              <div><div className="rt">{paused ? "Bookings paused" : "Pause new bookings"}</div><div className="rs">Crews can't book you while paused. Bookings already confirmed stay on your calendar.</div></div>
+              <label className="toggle">
+                <input type="checkbox" aria-label="Pause new bookings" checked={paused}
+                  onChange={async (e) => { setPaused(e.target.checked); await supabase.from("venues").update({ accepting_bookings: !e.target.checked }).eq("id", venue.id); }} />
+                <span className="track" /><span className="knob" />
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <div className="logout-row"><button className="logout" style={{ background: "none", border: "none", cursor: "pointer", padding: 0, fontFamily: "inherit" }} onClick={onLogout}>Log out</button></div>
       </div>
-
-      {changingPw ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="New password" type="password" placeholder="At least 8 characters" />
-          <Field label="Confirm new password" type="password" />
-        </div>
-      ) : null}
-    </SectionCard>
-  );
-}
-
-// ---- Bookings (pause) -------------------------------------------------------
-function BookingsSection({ accepting }: { accepting: boolean | null }) {
-  const [paused, setPaused] = useState(false);
-
-  // Mirror the loaded state once it arrives (accepting === false means paused).
-  useEffect(() => {
-    if (accepting !== null) setPaused(!accepting);
-  }, [accepting]);
-
-  return (
-    <SectionCard
-      title="Bookings"
-      description="Stop new requests when you are slammed."
-    >
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <p className="font-medium text-ink">
-            {paused ? "Bookings paused" : "Pause new bookings"}
-          </p>
-          <p className="mt-0.5 max-w-md text-sm text-muted-dark">
-            Crews cannot book you while paused. Existing bookings are unaffected,
-            anything already confirmed stays on your calendar.
-          </p>
-        </div>
-        <Toggle
-          on={paused}
-          label="Pause new bookings"
-          onChange={() => setPaused((v) => !v)}
-        />
-      </div>
-    </SectionCard>
+    </div>
   );
 }

@@ -1,0 +1,92 @@
+/* V5 — Dashboard content. Ported verbatim from
+   design/screens/venue-dashboard/index.html, scoped under .scr-dash.
+   Shell (sidebar/main) lives in app/shell.css. */
+
+.scr-dash .topbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.scr-dash .topbar .greet { font-family: var(--font-display); font-weight: 600; font-size: 27px; color: var(--ink); line-height: 1.15; }
+.scr-dash .topbar .sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
+.scr-dash .topbar-actions { display: flex; align-items: center; gap: 12px; }
+.scr-dash .btn-request { display: inline-flex; align-items: center; gap: 9px; height: 44px; padding: 0 16px; background: var(--primary); color: var(--ink); font-family: var(--font-body); font-weight: 700; font-size: 14px; border: none; border-radius: var(--radius-button); cursor: pointer; text-decoration: none; }
+.scr-dash .btn-request .pip { background: var(--ink); color: var(--primary); font-size: 11px; font-weight: 700; width: 18px; height: 18px; border-radius: var(--radius-pill); display: flex; align-items: center; justify-content: center; }
+.scr-dash .btn-request:hover { filter: brightness(0.97); }
+
+/* ---- KPI strip ---- */
+.scr-dash .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 22px; }
+.scr-dash .kpi { background: var(--card); border: 0.5px solid var(--divider); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 18px 18px 16px; }
+.scr-dash .kpi .kl { font-size: 11px; font-weight: 500; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.scr-dash .kpi .kn { font-family: var(--font-body); font-weight: 700; font-size: 32px; color: var(--ink); line-height: 1; margin: 12px 0 8px; }
+.scr-dash .kpi .kd { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+.scr-dash .kpi .kd.up { color: var(--success); }
+.scr-dash .kpi .kd.warn { color: var(--danger); }
+.scr-dash .kpi .kd svg { width: 13px; height: 13px; stroke-width: 2; }
+
+/* ---- Content grid: calendar + today rail ---- */
+.scr-dash .grid { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(280px, 1fr); gap: 20px; align-items: start; }
+.scr-dash .panel { background: var(--card); border: 0.5px solid var(--divider); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden; }
+.scr-dash .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px 14px; }
+.scr-dash .panel-head .pt { font-family: var(--font-display); font-weight: 600; font-size: 18px; color: var(--ink); }
+.scr-dash .panel-head .ps { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.scr-dash .legend { display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--muted); }
+.scr-dash .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.scr-dash .legend .c { background: rgba(45, 106, 79, 0.28); }
+.scr-dash .legend .n { background: rgba(226, 105, 62, 0.32); }
+
+/* ===== Week grid — hour row height is 48px ===== */
+.scr-dash .cal-wrap { padding: 0 12px 14px; }
+.scr-dash .cal-head { display: grid; grid-template-columns: 52px repeat(7, 1fr); }
+.scr-dash .cal-head .dh { text-align: center; padding: 6px 0 10px; border-bottom: 0.5px solid var(--divider); }
+.scr-dash .cal-head .dh .dow { font-size: 11px; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.scr-dash .cal-head .dh .dd { font-size: 14px; font-weight: 600; color: var(--ink); margin-top: 4px; width: 26px; height: 26px; line-height: 26px; border-radius: var(--radius-pill); display: inline-block; }
+.scr-dash .cal-head .dh.today .dow { color: var(--secondary); }
+.scr-dash .cal-head .dh.today .dd { background: var(--secondary); color: #fff; }
+.scr-dash .cal-head .dh.closed .dd { color: var(--muted); font-weight: 500; }
+
+.scr-dash .cal-body { display: grid; grid-template-columns: 52px repeat(7, 1fr); position: relative; }
+.scr-dash .cal-hours { position: relative; height: calc(10 * 48px); }
+.scr-dash .cal-hours .hr { position: absolute; right: 8px; transform: translateY(-50%); font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.scr-dash .cal-col { position: relative; height: calc(10 * 48px); border-left: 0.5px solid var(--divider); background-image: repeating-linear-gradient(to bottom, var(--divider) 0 1px, transparent 1px 48px); }
+.scr-dash .cal-col:last-child { border-right: 0.5px solid var(--divider); }
+.scr-dash .cal-col.closed { background-color: rgba(124, 110, 104, 0.045); }
+.scr-dash .cal-col.closed .closed-tag { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); font-size: 10.5px; color: var(--muted); letter-spacing: 0.04em; }
+.scr-dash .cal-col.today { background-color: rgba(45, 106, 79, 0.035); }
+
+.scr-dash .ev { position: absolute; left: 4px; right: 4px; border-radius: 8px; padding: 5px 7px; overflow: hidden; cursor: pointer; border-left: 3px solid var(--secondary); background: rgba(45, 106, 79, 0.12); }
+.scr-dash .ev .et { display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--ink); line-height: 1.1; }
+.scr-dash .ev .er { display: block; font-size: 10.5px; color: var(--ink); line-height: 1.15; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scr-dash .ev.new { border-left-color: var(--primary); background: rgba(226, 105, 62, 0.14); }
+.scr-dash .ev.new .ntag { margin-left: auto; flex: 0 0 auto; font-size: 8px; font-weight: 700; letter-spacing: 0.06em; color: var(--primary); border: 1px solid rgba(226, 105, 62, 0.5); border-radius: var(--radius-pill); padding: 0 5px; line-height: 1.5; }
+.scr-dash .now { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid var(--primary); z-index: 3; }
+.scr-dash .now::before { content: ""; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+
+/* ===== Today's bookings list ===== */
+.scr-dash .today-list { display: flex; flex-direction: column; }
+.scr-dash .tl-summary { display: flex; align-items: baseline; gap: 8px; margin: 0 20px 12px; padding: 12px 14px; background: var(--bg); border: 0.5px solid var(--divider); border-radius: var(--radius-input); }
+.scr-dash .tl-summary .hero { font-family: var(--font-body); font-weight: 700; font-size: 22px; color: var(--ink); }
+.scr-dash .tl-summary .ht { font-size: 12.5px; color: var(--muted); }
+.scr-dash .booking { display: flex; align-items: center; gap: 13px; padding: 13px 20px; border-top: 0.5px solid var(--divider); text-decoration: none; color: inherit; transition: background .12s; }
+.scr-dash .booking:hover { background: var(--bg); }
+.scr-dash .booking.is-new { background: rgba(226, 105, 62, 0.05); }
+.scr-dash .b-time { flex: 0 0 58px; }
+.scr-dash .b-time .t { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+.scr-dash .b-time .m { font-size: 11px; color: var(--muted); }
+.scr-dash .b-main { flex: 1 1 auto; min-width: 0; }
+.scr-dash .b-main .room { font-size: 14px; font-weight: 600; color: var(--ink); }
+.scr-dash .b-main .meta { font-size: 12.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scr-dash .b-right { flex: 0 0 auto; text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.scr-dash .b-amt { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+.scr-dash .pill { font-size: 10.5px; font-weight: 700; letter-spacing: 0.03em; padding: 3px 9px; border-radius: var(--radius-pill); }
+.scr-dash .pill.confirmed { background: rgba(61, 128, 96, 0.14); color: var(--success); }
+.scr-dash .pill.new { background: var(--primary); color: var(--ink); }
+.scr-dash .tl-foot { padding: 14px 20px; border-top: 0.5px solid var(--divider); }
+.scr-dash .tl-foot a { font-size: 13px; font-weight: 700; color: var(--secondary); text-decoration: none; }
+.scr-dash .tl-foot a:hover { text-decoration: underline; }
+
+@media (max-width: 1080px) {
+  .scr-dash .grid { grid-template-columns: 1fr; }
+  .scr-dash .kpis { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 520px) {
+  .scr-dash .kpis { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .scr-dash .cal-wrap { overflow-x: auto; }
+  .scr-dash .cal-head, .scr-dash .cal-body { min-width: 560px; }
+}

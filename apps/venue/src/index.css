@@ -1,14 +1,42 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* ==========================================================================
+   Aventure venue app — global base
+   Golden Hour tokens (venue variant, --secondary = #2D6A4F).
+   Ported verbatim from the design/screens/venue-* HTML prototypes, which are
+   the source of truth. Per-screen rules live in co-located scoped CSS files.
+   ========================================================================== */
 
-@layer base {
-  html {
-    /* Fraunces optical sizing for headlines */
-    font-feature-settings: "ss01";
-  }
-
-  body {
-    @apply bg-cream text-ink font-sans antialiased;
-  }
+:root {
+  --bg: #FBF6EE;
+  --card: #FFFFFF;
+  --primary: #E2693E;
+  --secondary: #2D6A4F;
+  --success: #3D8060;
+  --ink: #2A2521;
+  --muted: #7A6E68;
+  --divider: #ECE4D8;
+  --danger: #A2462A;
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "Satoshi", "Inter", Arial, sans-serif;
+  --radius-button: 14px;
+  --radius-card: 16px;
+  --radius-input: 12px;
+  --radius-pill: 100px;
+  --shadow-card: 0 1px 2px rgba(42, 37, 33, 0.05), 0 8px 24px rgba(42, 37, 33, 0.06);
 }
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.4;
+  min-height: 100vh;
+}
+
+.num { font-variant-numeric: tabular-nums; }

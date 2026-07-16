@@ -1,0 +1,78 @@
+/* V7 — Booking request (full-screen doorbell, no app shell). Ported verbatim
+   from design/screens/venue-booking-request/index.html, scoped under .scr-req. */
+
+.scr-req .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; border-bottom: 0.5px solid var(--divider); }
+.scr-req .wordmark { display: flex; align-items: baseline; gap: 8px; }
+.scr-req .wordmark .name { font-family: var(--font-display); font-weight: 700; font-size: 21px; color: var(--ink); }
+.scr-req .wordmark .tag { font-size: 10px; font-weight: 500; letter-spacing: 0.07em; text-transform: uppercase; color: var(--secondary); background: rgba(45, 106, 79, 0.10); padding: 3px 8px; border-radius: var(--radius-pill); }
+
+.scr-req .stage { width: 100%; max-width: 560px; margin: 0 auto; padding: 36px 22px 64px; display: flex; flex-direction: column; gap: 14px; }
+.scr-req .stage .kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--secondary); text-align: center; }
+
+.scr-req .card { background: var(--card); border: 0.5px solid var(--divider); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 28px 28px 26px; }
+.scr-req .card h1 { font-family: var(--font-display); font-weight: 600; font-size: 27px; line-height: 1.15; color: var(--ink); margin-bottom: 6px; }
+.scr-req .card .lede { color: var(--muted); font-size: 14.5px; margin-bottom: 20px; }
+
+/* ---- Countdown ---- */
+.scr-req .timer { display: flex; align-items: center; gap: 14px; padding: 16px 18px; margin-bottom: 22px; background: var(--bg); border: 0.5px solid var(--divider); border-radius: var(--radius-input); border-left: 3px solid var(--primary); }
+.scr-req .timer .ring { width: 58px; height: 58px; border-radius: var(--radius-pill); flex: 0 0 auto; background: rgba(226, 105, 62, 0.12); display: flex; align-items: center; justify-content: center; font-family: var(--font-body); font-weight: 700; font-size: 18px; color: var(--ink); }
+.scr-req .timer .clock-text .big { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+.scr-req .timer .clock-text .small { font-size: 12.5px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+.scr-req .timer.done { border-left-color: var(--muted); }
+.scr-req .timer.done .ring { background: rgba(122, 110, 104, 0.14); color: var(--muted); font-size: 13px; }
+
+/* ---- Detail rows ---- */
+.scr-req .details { list-style: none; display: flex; flex-direction: column; }
+.scr-req .details li { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 13px 0; border-top: 0.5px solid var(--divider); }
+.scr-req .details li:first-child { border-top: none; }
+.scr-req .details .k { font-size: 13px; font-weight: 500; color: var(--muted); flex: 0 0 auto; }
+.scr-req .details .v { font-size: 15px; font-weight: 700; color: var(--ink); text-align: right; }
+
+/* Payment row */
+.scr-req .pay { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 14px 16px; background: rgba(61, 128, 96, 0.10); border: 0.5px solid rgba(61, 128, 96, 0.22); border-radius: var(--radius-input); }
+.scr-req .pay .badge { width: 34px; height: 34px; border-radius: var(--radius-pill); flex: 0 0 auto; background: var(--success); color: #fff; display: flex; align-items: center; justify-content: center; }
+.scr-req .pay .amt { font-size: 17px; font-weight: 700; color: var(--ink); }
+.scr-req .pay .note { font-size: 12.5px; font-weight: 700; color: var(--success); margin-top: 1px; }
+
+/* Notes block */
+.scr-req .notes { margin-top: 16px; padding: 14px 16px; background: var(--bg); border: 0.5px solid var(--divider); border-radius: var(--radius-input); }
+.scr-req .notes .nl { font-size: 11px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.scr-req .notes ul { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.scr-req .notes li { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; color: var(--ink); line-height: 1.4; }
+.scr-req .notes li svg { width: 17px; height: 17px; flex: 0 0 auto; margin-top: 1px; stroke-width: 2.1; }
+.scr-req .notes li.access svg { color: var(--secondary); }
+.scr-req .notes li.allergy svg { color: var(--success); }
+
+/* ---- Action buttons ---- */
+.scr-req .actions { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
+.scr-req .btn { display: flex; align-items: center; justify-content: center; width: 100%; height: 54px; font-family: var(--font-body); font-weight: 700; font-size: 15.5px; border-radius: var(--radius-button); cursor: pointer; text-decoration: none; border: none; transition: filter .15s, background .15s; }
+.scr-req .btn-accept { background: var(--primary); color: var(--ink); }
+.scr-req .btn-accept:hover { filter: brightness(0.97); }
+.scr-req .btn-accept:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(42, 37, 33, 0.45); }
+.scr-req .btn-decline { background: transparent; color: var(--ink); border: 1px solid var(--divider); font-weight: 500; }
+.scr-req .btn-decline:hover { background: var(--bg); }
+.scr-req .btn-decline:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(122, 110, 104, 0.40); }
+.scr-req .btn[disabled] { opacity: 0.45; cursor: default; pointer-events: none; }
+
+/* ---- Resolved states ---- */
+.scr-req .resolved { display: none; text-align: center; padding: 6px 4px 4px; }
+.scr-req .resolved.show { display: block; }
+.scr-req .resolved .mark { width: 64px; height: 64px; border-radius: var(--radius-pill); margin: 0 auto 18px; display: flex; align-items: center; justify-content: center; }
+.scr-req .resolved.accepted .mark { background: rgba(61, 128, 96, 0.12); color: var(--success); }
+.scr-req .resolved.declined .mark { background: rgba(122, 110, 104, 0.14); color: var(--muted); }
+.scr-req .resolved h2 { font-family: var(--font-display); font-weight: 600; font-size: 23px; margin-bottom: 8px; color: var(--ink); }
+.scr-req .resolved p { color: var(--muted); font-size: 14.5px; max-width: 42ch; margin: 0 auto 20px; }
+.scr-req .resolved a.link { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; color: var(--secondary); text-decoration: none; padding: 10px 4px; border-radius: 8px; }
+.scr-req .resolved a.link:hover { text-decoration: underline; }
+.scr-req .resolved a.link:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(45, 106, 79, 0.35); }
+
+.scr-req .req-body.hidden { display: none; }
+
+@media (max-width: 480px) {
+  .scr-req .topbar { padding: 14px 16px; }
+  .scr-req .stage { padding: 24px 14px 48px; }
+  .scr-req .card { padding: 22px 18px 22px; }
+  .scr-req .card h1 { font-size: 24px; }
+  .scr-req .details li { flex-wrap: wrap; gap: 2px 16px; }
+  .scr-req .details .v { text-align: left; }
+}
