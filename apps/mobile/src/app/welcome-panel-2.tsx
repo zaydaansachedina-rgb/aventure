@@ -1,16 +1,7 @@
-import { useRouter } from 'expo-router';
-import { Placeholder } from '@/components/placeholder';
+import { Redirect } from 'expo-router';
 
-export default function Screen() {
-  const router = useRouter();
-  return (
-    <Placeholder
-      title={"Your crew, locked in"}
-      note={"Make a crew with your people — or match with a public one."}
-      icon="users"
-      cta={"Next"}
-      onCta={() => router.push("/welcome-panel-3")}
-      back={false}
-    />
-  );
+// The welcome slideshow is now a single self-contained pager in welcome-panel-1.
+// This route is kept only so any deep link resolves; it bounces to the slideshow.
+export default function WelcomePanel2() {
+  return <Redirect href="/welcome-panel-1" />;
 }

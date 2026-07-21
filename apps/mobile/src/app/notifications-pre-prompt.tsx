@@ -1,16 +1,138 @@
+import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Placeholder } from '@/components/placeholder';
+import { StatusBar } from 'expo-status-bar';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button, Txt } from '@/components/ui';
+import { Fonts, palette, Spacing } from '@/constants/theme';
+
+/**
+ * FLAG — optional native dependency.
+ * `expo-notifications` is NOT in package.json yet and we must not run npm install.
+ * It's loaded lazily so this screen type-checks and runs without it; once a
+ * teammate runs `npx expo install expo-notifications`, the real iOS permission
+ * dialog fires on "Turn on". Until then the button just continues the flow.
+ */
+type NotificationsModule = {
+  requestPermissionsAsync?: () => Promise<unknown>;
+};
+let Notifications: NotificationsModule | null = null;
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  Notifications = require('expo-notifications') as NotificationsModule;
+} catch {
+  Notifications = null;
+}
+
+const REASONS: { icon: keyof typeof Feather.glyphMap; title: string; body: string }[] = [
+  {
+    icon: 'clock',
+    title: 'The waiting room',
+    body: 'Quests complete on a timer. Miss the alert and the whole crew’s night can fall through.',
+  },
+  {
+    icon: 'users',
+    title: 'Crew activity',
+    body: 'Know the second someone starts a quest, votes, or the plan changes.',
+  },
+  {
+    icon: 'map-pin',
+    title: 'Live quest updates',
+    body: 'Your next stop and timing land the moment they’re ready.',
+  },
+];
 
 export default function Screen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const next = () => router.push('/privacy-confirmation');
+
+  async function enable() {
+    try {
+      await Notifications?.requestPermissionsAsync?.();
+    } catch {
+      /* no-op when expo-notifications isn't installed */
+    }
+    next();
+  }
+
   return (
-    <Placeholder
-      title={"Stay in the loop"}
-      note={"Notifications power the waiting room — without them, quests can’t complete."}
-      icon="bell"
-      cta={"Turn on notifications"}
-      onCta={() => router.push("/privacy-confirmation")}
-      
-    />
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <StatusBar style="dark" />
+
+      <View style={styles.topBar}>
+        <Pressable onPress={() => router.back()} hitSlop={12}>
+          <Feather name="chevron-left" size={26} color={palette.ink} />
+        </Pressable>
+      </View>
+
+      <View style={styles.body}>
+        <View style={styles.iconWrap}>
+          <Feather name="bell" size={34} color={palette.primary} />
+        </View>
+        <Txt style={styles.title}>Stay in the loop</Txt>
+        <Txt variant="body" color={palette.muted} style={styles.subtitle}>
+          Aventure runs on timing. Without notifications, the waiting room mechanic
+          breaks and quests can’t complete.
+        </Txt>
+
+        <View style={styles.reasons}>
+          {REASONS.map((r) => (
+            <View key={r.title} style={styles.reasonRow}>
+              <View style={styles.reasonIcon}>
+                <Feather name={r.icon} size={18} color={palette.secondary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Txt variant="crew" color={palette.ink}>
+                  {r.title}
+                </Txt>
+                <Txt variant="secondary" color={palette.muted} style={{ marginTop: 2 }}>
+                  {r.body}
+                </Txt>
+              </View>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.section }]}>
+        <Button label="Turn on notifications" icon="bell" onPress={enable} />
+        <Pressable onPress={next} hitSlop={8} style={styles.notNow}>
+          <Txt variant="button" color={palette.muted}>
+            Not now
+          </Txt>
+        </Pressable>
+      </View>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: palette.bg },
+  topBar: { height: 44, justifyContent: 'center', paddingHorizontal: Spacing.four },
+  body: { flex: 1, paddingHorizontal: Spacing.section, paddingTop: Spacing.two },
+  iconWrap: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#FBE3D6', // soft terracotta tint
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.section,
+  },
+  title: { fontFamily: Fonts.displayBold, fontSize: 30, lineHeight: 37, color: palette.ink },
+  subtitle: { marginTop: 10 },
+  reasons: { marginTop: Spacing.five },
+  reasonRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: Spacing.section },
+  reasonIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: palette.divider,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
+  },
+  footer: { paddingHorizontal: Spacing.section },
+  notNow: { alignSelf: 'center', paddingVertical: 14, marginTop: 4 },
+});

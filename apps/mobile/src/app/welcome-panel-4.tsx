@@ -1,16 +1,7 @@
-import { useRouter } from 'expo-router';
-import { Placeholder } from '@/components/placeholder';
+import { Redirect } from 'expo-router';
 
-export default function Screen() {
-  const router = useRouter();
-  return (
-    <Placeholder
-      title={"Then relive it"}
-      note={"Photos, memories and a shareable recap after every quest."}
-      icon="image"
-      cta={"Get started"}
-      onCta={() => router.push("/auth")}
-      back={false}
-    />
-  );
+// The welcome slideshow is now a single self-contained pager in welcome-panel-1.
+// This route is kept only so any deep link resolves; it bounces to the slideshow.
+export default function WelcomePanel4() {
+  return <Redirect href="/welcome-panel-1" />;
 }

@@ -7,7 +7,7 @@ export const colors = {
   card: "#FFFFFF", // card / surface
   primary: "#E2693E", // orange (buttons, accents) - always with ink text
   primaryDark: "#C9572F", // orange hover
-  secondary: "#2D6A4F", // green accent
+  secondary: "#138A6B", // jade accent (nav/header) — matches tokens.css --secondary
   success: "#3D8060", // success accent
   ink: "#2A2521", // primary text, and the text color used on orange
   muted: "#7A6E68", // muted text - large sizes only (fails AA at body size)

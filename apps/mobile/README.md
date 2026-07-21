@@ -30,10 +30,11 @@ Edits to any file under `src/` hot-reload on your phone instantly.
 ## Fonts
 
 - **Fraunces** (headlines) — real, via `@expo-google-fonts/fraunces`.
-- **Satoshi** (body) — the design spec font; currently using **Inter** as a stand-in
-  (`@expo-google-fonts/inter`) for reliability. To use real Satoshi: drop the `.ttf`s in
-  `assets/fonts/`, load them in `src/app/_layout.tsx`, and point `Fonts.body/bodyMedium/bodyBold`
-  in `theme.ts` at them.
+- **Satoshi** (body) — the design spec font. It is **Fontshare-only** and not in the repo,
+  so body text currently falls back to the platform system font. To enable it, follow
+  `assets/fonts/README.md` (drop three `.ttf`s in, uncomment the requires in
+  `src/app/_layout.tsx`, set `SATOSHI_AVAILABLE = true` in `theme.ts`).
+- **Inter is banned/retired** for this project — do not reintroduce it.
 
 ## Notes
 

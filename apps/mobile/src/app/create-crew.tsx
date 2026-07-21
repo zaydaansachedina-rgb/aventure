@@ -30,7 +30,6 @@ export default function CreateCrew() {
               fontFamily: Fonts.body,
               fontSize: 16,
               color: palette.ink,
-              marginTop: 8,
               marginBottom: 22,
             }}
           />

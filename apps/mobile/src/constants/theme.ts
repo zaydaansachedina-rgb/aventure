@@ -1,37 +1,58 @@
 /**
- * Aventure — "Golden Hour" design tokens (light theme only).
- * Mirrors /aventure-design/DESIGN-SYSTEM.md and tokens.css.
+ * Aventure — "Golden Hour" design tokens (LIGHT). Matches the locked design system
+ * in design/tokens/tokens.css + design/DESIGN-SYSTEM.md. Warm linen canvas,
+ * terracotta primary, jade secondary. Runtime source of truth for the mobile app.
  */
 import '@/global.css';
 import { Platform } from 'react-native';
 
-/** Core palette */
+/** Core palette — "Golden Hour" (light, WCAG AA). Warm linen canvas, white cards,
+ *  terracotta CTAs (ink text — never white), jade nav. Every screen reads these
+ *  semantic tokens, so the whole app re-skins from here. Mirrors theme/natureWarm.ts. */
 export const palette = {
-  bg: '#FBF6EE', // warm linen — app background
-  card: '#FFFFFF', // cards / surfaces
-  primary: '#E2693E', // terracotta — CTAs, active states
-  secondary: '#138A6B', // jade — nav/header/brand
+  bg: '#FBF6EE', // warm linen — app background (never pure white/grey)
+  bgElevated: '#FFFFFF', // raised sections / sheets over bg
+  card: '#FFFFFF', // cards / surfaces / input fill
+  primary: '#E2693E', // terracotta — brand accent, CTAs, active states
+  onPrimary: '#2A2521', // ink text on terracotta (NEVER white — fails AA)
+  secondary: '#138A6B', // jade — nav / headers / secondary accent
   success: '#3D8060', // confirmed / paid / positive
-  ink: '#2A2521', // body + CTA text
+  ink: '#2A2521', // primary text (and CTA button text)
   muted: '#7A6E68', // secondary labels / metadata
-  divider: '#ECE4D8', // borders / separators
+  placeholder: '#A79E96', // input placeholder text
+  divider: '#ECE4D8', // borders / separators (decorative)
   white: '#FFFFFF',
-  // supporting avatar fills
-  avA: '#C8643F',
+  // supporting avatar fills (read well on light)
+  avA: '#E2693E',
   avB: '#138A6B',
-  avC: '#B98A3E',
+  avC: '#C9A24B',
   avD: '#3D8060',
-  avGrey: '#CDBFB0',
+  avGrey: '#D8CFC2',
 } as const;
 
-/** Loaded font family names (Fraunces real; Inter stands in for Satoshi). */
+/**
+ * Body/UI face is Satoshi (Fontshare). Its .ttf files are NOT in the repo —
+ * TODO: add Satoshi .ttf from Fontshare → apps/mobile/assets/fonts/
+ *   Satoshi-Regular.ttf · Satoshi-Medium.ttf · Satoshi-Bold.ttf
+ * Then flip SATOSHI_AVAILABLE to true and uncomment the require() block in
+ * src/app/_layout.tsx. Until then, body text falls back to the platform system
+ * font so the app still runs. (Inter is a banned/retired font — never reintroduce.)
+ */
+export const SATOSHI_AVAILABLE = true;
+
+// On iOS, 'System' selects San Francisco; on Android, undefined yields Roboto.
+const systemBody = Platform.select({ ios: 'System', default: undefined });
+
+/** Loaded font family names. Fraunces is real; body falls back until Satoshi lands. */
 export const Fonts = {
   display: 'Fraunces_600SemiBold',
   displayBold: 'Fraunces_700Bold',
   displayMedium: 'Fraunces_500Medium',
-  body: 'Inter_400Regular',
-  bodyMedium: 'Inter_500Medium',
-  bodyBold: 'Inter_700Bold',
+  bodyLight: SATOSHI_AVAILABLE ? 'Satoshi-Light' : systemBody,
+  body: SATOSHI_AVAILABLE ? 'Satoshi-Regular' : systemBody,
+  bodyMedium: SATOSHI_AVAILABLE ? 'Satoshi-Medium' : systemBody,
+  bodyBold: SATOSHI_AVAILABLE ? 'Satoshi-Bold' : systemBody,
+  bodyBlack: SATOSHI_AVAILABLE ? 'Satoshi-Black' : systemBody,
 } as const;
 
 export const radius = {

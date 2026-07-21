@@ -11,8 +11,9 @@ export default function PublicCrewProfile() {
       <View style={{ padding: 24 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Txt variant="display" style={{ fontSize: 26, flex: 1 }}>Night Market Crew</Txt>
-          <View style={{ backgroundColor: palette.success, borderRadius: 100, paddingHorizontal: 12, paddingVertical: 6 }}>
-            <Txt variant="caption" color={palette.white}>92% match</Txt>
+          {/* Match uses the terracotta primary everywhere (green stays for paid/success). */}
+          <View style={{ backgroundColor: 'rgba(226,105,62,0.14)', borderRadius: 100, paddingHorizontal: 12, paddingVertical: 6 }}>
+            <Txt variant="caption" color={palette.primary}>92% match</Txt>
           </View>
         </View>
         <Txt variant="secondary" color={palette.muted} style={{ marginTop: 8 }}>

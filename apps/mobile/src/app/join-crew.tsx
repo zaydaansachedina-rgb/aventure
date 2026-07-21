@@ -1,12 +1,21 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { AppHeader, Button, Screen, Txt } from '@/components/ui';
-import { Fonts, palette } from '@/constants/theme';
+import { Fonts, palette, radius } from '@/constants/theme';
+
+const LEN = 6;
 
 export default function JoinCrew() {
   const router = useRouter();
-  const [code] = useState('A7K2'.split(''));
+  const inputRef = useRef<TextInput>(null);
+  const [code, setCode] = useState('');
+  const complete = code.length === LEN;
+
+  function onChange(v: string) {
+    setCode(v.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, LEN));
+  }
+
   return (
     <Screen>
       <AppHeader wordmark={false} title="Join a crew" back />
@@ -16,29 +25,64 @@ export default function JoinCrew() {
           <Txt variant="secondary" color={palette.muted} style={{ marginTop: 6, marginBottom: 28 }}>
             The 6-character code a friend shared with you.
           </Txt>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <View
-                key={i}
-                style={{
-                  width: 48,
-                  height: 58,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: code[i] ? palette.primary : palette.divider,
-                  backgroundColor: palette.card,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
-                <Txt style={{ fontFamily: Fonts.displayBold, fontSize: 24, color: palette.ink }}>
-                  {code[i] ?? ''}
-                </Txt>
-              </View>
-            ))}
-          </View>
+
+          {/* Boxes are presentation; a single hidden input owns the value. */}
+          <Pressable style={styles.boxes} onPress={() => inputRef.current?.focus()}>
+            {Array.from({ length: LEN }).map((_, i) => {
+              const ch = code[i];
+              const active = i === code.length;
+              return (
+                <View
+                  key={i}
+                  style={[
+                    styles.box,
+                    {
+                      borderColor: ch || active ? palette.primary : palette.divider,
+                      borderWidth: active ? 2 : 1,
+                    },
+                  ]}>
+                  <Txt style={styles.char}>{ch ?? ''}</Txt>
+                </View>
+              );
+            })}
+          </Pressable>
+
+          <TextInput
+            ref={inputRef}
+            value={code}
+            onChangeText={onChange}
+            autoFocus
+            autoCapitalize="characters"
+            autoCorrect={false}
+            maxLength={LEN}
+            style={styles.hidden}
+          />
+
+          <Txt variant="caption" color={palette.muted} style={{ marginTop: 18 }}>
+            Don’t have a code? Ask a crew member to share their invite link.
+          </Txt>
         </View>
-        <Button label="Join crew" onPress={() => router.replace('/')} />
+
+        <Button
+          label="Join crew"
+          onPress={() => complete && router.replace('/')}
+          style={{ opacity: complete ? 1 : 0.5 }}
+        />
       </View>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  boxes: { flexDirection: 'row', justifyContent: 'space-between' },
+  box: {
+    width: 48,
+    height: 58,
+    borderRadius: radius.input,
+    backgroundColor: palette.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  char: { fontFamily: Fonts.displayBold, fontSize: 24, color: palette.ink },
+  hidden: { position: 'absolute', opacity: 0, height: 1, width: 1 },
+});
