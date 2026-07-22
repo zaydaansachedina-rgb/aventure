@@ -1,0 +1,21 @@
+-- ============================================================================
+-- Aventure crew app — close the remaining RPC-exposure gap on
+-- sync_crew_leader_membership()
+--
+-- 20260722234000_advisor_hardening.sql revoked EXECUTE from PUBLIC, which
+-- is sufficient in vanilla Postgres but not here: Supabase grants EXECUTE on
+-- every public-schema function to `anon` and `authenticated` directly (not
+-- just via PUBLIC), as part of its own default-privileges setup for every
+-- new project. Confirmed via has_function_privilege() against the real
+-- project after the first revoke landed -- both roles still showed
+-- executable despite PUBLIC no longer having it. This migration closes that
+-- specific, Supabase-specific gap. (No PGlite equivalent exists for this --
+-- vanilla Postgres/PGlite never applies Supabase's default-privileges
+-- bootstrap, so this can only be verified against the real project.)
+--
+-- is_crew_member() has the identical anon/authenticated grants but is
+-- deliberately NOT touched here -- its authenticated grant is load-bearing
+-- for crew_members_select's RLS policy.
+-- ============================================================================
+
+revoke execute on function public.sync_crew_leader_membership() from anon, authenticated;
