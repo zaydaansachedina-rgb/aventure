@@ -30,7 +30,7 @@ export function CrewList({ label = 'YOUR CREWS' }: { label?: string }) {
               <View
                 style={[
                   styles.chip,
-                  { backgroundColor: waiting ? 'rgba(232,150,90,0.14)' : 'rgba(159,179,154,0.12)' },
+                  { backgroundColor: waiting ? 'rgba(232,85,127,0.14)' : 'rgba(47,94,70,0.12)' },
                 ]}>
                 <Text style={{ color: waiting ? nw.color.ember : nw.color.sage, fontFamily: nw.font.bodyMed, fontSize: 11.5 }}>
                   {c.chip}

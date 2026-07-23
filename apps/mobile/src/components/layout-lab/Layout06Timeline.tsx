@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
     backgroundColor: nw.color.surface,
     borderRadius: nw.radius.card,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(232,150,90,0.25)',
+    borderColor: 'rgba(232,85,127,0.25)',
     padding: 18,
   },
   liveTitle: { fontFamily: nw.font.serif, fontSize: 22, lineHeight: 27, color: nw.color.cream },

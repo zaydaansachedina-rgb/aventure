@@ -8,7 +8,7 @@ import { Feather } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { AppHeader, Card, Screen, Txt } from '@/components/ui';
-import { palette } from '@/constants/theme';
+import { lightPalette } from '@/constants/theme';
 
 type SavedCard = { id: string; brand: string; last4: string; exp: string };
 
@@ -34,10 +34,10 @@ export default function PaymentMethods() {
         {cards.length === 0 ? (
           <View style={styles.empty}>
             <View style={styles.emptyIcon}>
-              <Feather name="credit-card" size={24} color={palette.secondary} />
+              <Feather name="credit-card" size={24} color={lightPalette.textMuted} />
             </View>
             <Txt variant="crew" style={{ marginTop: 14 }}>No payment methods</Txt>
-            <Txt variant="secondary" color={palette.muted} style={{ textAlign: 'center', marginTop: 8, maxWidth: 280 }}>
+            <Txt variant="secondary" color={lightPalette.textMuted} style={{ textAlign: 'center', marginTop: 8, maxWidth: 280 }}>
               Add a card to split quest costs with your crew.
             </Txt>
           </View>
@@ -46,11 +46,11 @@ export default function PaymentMethods() {
             {cards.map((c, i) => (
               <View key={c.id} style={[styles.cardRow, i > 0 && styles.divider]}>
                 <View style={styles.brandBadge}>
-                  <Feather name="credit-card" size={18} color={palette.ink} />
+                  <Feather name="credit-card" size={18} color={lightPalette.textPrimary} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Txt variant="body" style={{ fontSize: 15 }}>{c.brand} ···· {c.last4}</Txt>
-                  <Txt variant="caption" color={palette.muted} style={{ marginTop: 2 }}>Expires {c.exp}</Txt>
+                  <Txt variant="caption" color={lightPalette.textMuted} style={{ marginTop: 2 }}>Expires {c.exp}</Txt>
                 </View>
                 <Pressable
                   hitSlop={10}
@@ -60,7 +60,7 @@ export default function PaymentMethods() {
                       { text: 'Remove', style: 'destructive', onPress: () => setCards((prev) => prev.filter((x) => x.id !== c.id)) },
                     ])
                   }>
-                  <Feather name="trash-2" size={18} color={palette.muted} />
+                  <Feather name="trash-2" size={18} color={lightPalette.textMuted} />
                 </Pressable>
               </View>
             ))}
@@ -68,9 +68,9 @@ export default function PaymentMethods() {
         )}
 
         <Pressable style={styles.addRow} onPress={addPaymentMethod}>
-          <Feather name="plus" size={18} color={palette.primary} style={{ marginRight: 12 }} />
-          <Txt variant="body" color={palette.primary} style={{ flex: 1, fontSize: 15 }}>Add payment method</Txt>
-          <Feather name="chevron-right" size={18} color={palette.muted} />
+          <Feather name="plus" size={18} color={lightPalette.textPrimary} style={{ marginRight: 12 }} />
+          <Txt variant="body" color={lightPalette.textPrimary} style={{ flex: 1, fontSize: 15 }}>Add payment method</Txt>
+          <Feather name="chevron-right" size={18} color={lightPalette.textMuted} />
         </Pressable>
       </Screen>
     </Screen>
@@ -79,12 +79,12 @@ export default function PaymentMethods() {
 
 const styles = StyleSheet.create({
   cardRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 16 },
-  divider: { borderTopWidth: 0.5, borderTopColor: palette.divider },
+  divider: { borderTopWidth: 0.5, borderTopColor: lightPalette.border },
   brandBadge: {
     width: 40,
     height: 40,
     borderRadius: 10,
-    backgroundColor: palette.divider,
+    backgroundColor: lightPalette.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,
@@ -97,16 +97,16 @@ const styles = StyleSheet.create({
     height: 56,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: palette.divider,
+    borderColor: lightPalette.border,
     borderStyle: 'dashed',
-    backgroundColor: palette.card,
+    backgroundColor: lightPalette.surface,
   },
   empty: { alignItems: 'center', paddingTop: 40, paddingBottom: 20 },
   emptyIcon: {
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: palette.divider,
+    backgroundColor: lightPalette.border,
     alignItems: 'center',
     justifyContent: 'center',
   },

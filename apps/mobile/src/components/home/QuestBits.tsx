@@ -12,9 +12,9 @@ import { Quest, QuestStatus, fmtTime, fmtTimeLeft, fmtWhen, relativeDays } from 
 import { nw } from '@/theme/natureWarm';
 
 const STATUS: Record<QuestStatus, { label: string; color: string; tint: string }> = {
-  live: { label: 'LIVE', color: nw.color.ember, tint: 'rgba(232,150,90,0.14)' },
-  scheduled: { label: 'SCHEDULED', color: nw.color.success, tint: 'rgba(127,176,105,0.14)' },
-  pending: { label: 'PENDING', color: nw.color.sage, tint: 'rgba(159,179,154,0.12)' },
+  live: { label: 'LIVE', color: nw.color.ember, tint: 'rgba(232,85,127,0.14)' },
+  scheduled: { label: 'SCHEDULED', color: nw.color.success, tint: 'rgba(47,94,70,0.14)' },
+  pending: { label: 'PENDING', color: nw.color.sage, tint: 'rgba(107,95,88,0.12)' },
 };
 
 export function QuestStatusPill({ status }: { status: QuestStatus }) {

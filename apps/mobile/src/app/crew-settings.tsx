@@ -3,16 +3,16 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppHeader, AvatarRow, Button, Card, Screen, SectionLabel, Txt } from '@/components/ui';
-import { Fonts, palette, radius } from '@/constants/theme';
+import { Fonts, lightPalette, radius } from '@/constants/theme';
 
 type Member = { id: string; initials: string; name: string; color: string; you?: boolean; leader?: boolean };
 
 const MEMBERS: Member[] = [
-  { id: 'z', initials: 'ZM', name: 'Zaydaan', color: palette.avA, you: true, leader: true },
-  { id: 'k', initials: 'KA', name: 'Kayla', color: palette.avB },
-  { id: 'j', initials: 'JP', name: 'Jordan', color: palette.avC },
-  { id: 'm', initials: 'MA', name: 'Maya', color: palette.avD },
-  { id: 't', initials: 'TO', name: 'Theo', color: palette.avGrey },
+  { id: 'z', initials: 'ZM', name: 'Zaydaan', color: lightPalette.accent, you: true, leader: true },
+  { id: 'k', initials: 'KA', name: 'Kayla', color: lightPalette.success },
+  { id: 'j', initials: 'JP', name: 'Jordan', color: lightPalette.textMuted },
+  { id: 'm', initials: 'MA', name: 'Maya', color: lightPalette.accent },
+  { id: 't', initials: 'TO', name: 'Theo', color: lightPalette.textMuted },
 ];
 
 const MAJORITY = Math.floor(MEMBERS.length / 2) + 1; // 3 of 5 ends membership
@@ -47,7 +47,7 @@ export default function CrewSettings() {
                 {m.leader && (
                   <Txt
                     variant="caption"
-                    color={palette.secondary}
+                    color={lightPalette.textMuted}
                     style={{ marginTop: 2, fontFamily: Fonts.bodyMedium }}>
                     Crew Leader
                   </Txt>
@@ -58,11 +58,11 @@ export default function CrewSettings() {
                   <Feather
                     name={voted[m.id] ? 'check' : 'user-x'}
                     size={15}
-                    color={voted[m.id] ? palette.success : palette.muted}
+                    color={voted[m.id] ? lightPalette.success : lightPalette.textMuted}
                   />
                   <Txt
                     variant="caption"
-                    color={voted[m.id] ? palette.success : palette.muted}
+                    color={voted[m.id] ? lightPalette.success : lightPalette.textMuted}
                     style={{ marginLeft: 6, fontFamily: Fonts.bodyMedium }}>
                     {voted[m.id] ? 'Vote cast' : 'Remove'}
                   </Txt>
@@ -71,7 +71,7 @@ export default function CrewSettings() {
             </View>
           ))}
         </Card>
-        <Txt variant="caption" color={palette.muted} style={{ marginTop: 10 }}>
+        <Txt variant="caption" color={lightPalette.textMuted} style={{ marginTop: 10 }}>
           {`Votes to remove are anonymous. No one sees who voted. ${MAJORITY} of ${MEMBERS.length} ends membership.`}
         </Txt>
 
@@ -83,11 +83,11 @@ export default function CrewSettings() {
           <Pressable style={styles.capRow} onPress={() => setEditingCap((e) => !e)}>
             <View style={{ flex: 1 }}>
               <Txt variant="crew" style={{ fontSize: 15 }}>Budget cap</Txt>
-              <Txt variant="caption" color={palette.muted} style={{ marginTop: 2 }}>
+              <Txt variant="caption" color={lightPalette.textMuted} style={{ marginTop: 2 }}>
                 Set by the Crew Leader · ${cap} / person
               </Txt>
             </View>
-            <Feather name={editingCap ? 'chevron-up' : 'chevron-down'} size={20} color={palette.muted} />
+            <Feather name={editingCap ? 'chevron-up' : 'chevron-down'} size={20} color={lightPalette.textMuted} />
           </Pressable>
           {editingCap && (
             <View style={styles.capEditor}>
@@ -96,18 +96,18 @@ export default function CrewSettings() {
                 disabled={cap <= 20}
                 hitSlop={8}
                 style={[styles.stepBtn, cap <= 20 && { opacity: 0.4 }]}>
-                <Feather name="minus" size={18} color={palette.ink} />
+                <Feather name="minus" size={18} color={lightPalette.textPrimary} />
               </Pressable>
               <View style={styles.capValueWrap}>
                 <Txt variant="section" style={{ fontFamily: Fonts.displayBold }}>{`$${cap}`}</Txt>
-                <Txt variant="caption" color={palette.muted}>per person</Txt>
+                <Txt variant="caption" color={lightPalette.textMuted}>per person</Txt>
               </View>
               <Pressable
                 onPress={() => setCap((c) => Math.min(500, c + 10))}
                 disabled={cap >= 500}
                 hitSlop={8}
                 style={[styles.stepBtn, cap >= 500 && { opacity: 0.4 }]}>
-                <Feather name="plus" size={18} color={palette.ink} />
+                <Feather name="plus" size={18} color={lightPalette.textPrimary} />
               </Pressable>
             </View>
           )}
@@ -124,7 +124,7 @@ export default function CrewSettings() {
             'Any member can anonymously vote to remove another. Majority rules.',
           ].map((line, i) => (
             <View key={i} style={[styles.ruleRow, i > 0 && { marginTop: 14 }]}>
-              <Feather name="check" size={16} color={palette.secondary} style={{ marginTop: 3 }} />
+              <Feather name="check" size={16} color={lightPalette.success} style={{ marginTop: 3 }} />
               <Txt variant="secondary" style={{ flex: 1, marginLeft: 10 }}>{line}</Txt>
             </View>
           ))}
@@ -144,7 +144,7 @@ export default function CrewSettings() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 16 },
-  divider: { borderTopWidth: 0.5, borderTopColor: palette.divider },
+  divider: { borderTopWidth: 0.5, borderTopColor: lightPalette.border },
   voteBtn: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4, paddingHorizontal: 6 },
   capRow: { flexDirection: 'row', alignItems: 'center' },
   capEditor: {
@@ -154,13 +154,13 @@ const styles = StyleSheet.create({
     marginTop: 14,
     paddingTop: 16,
     borderTopWidth: 0.5,
-    borderTopColor: palette.divider,
+    borderTopColor: lightPalette.border,
   },
   stepBtn: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: palette.divider,
+    backgroundColor: lightPalette.border,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -1,7 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { View } from 'react-native';
 import { AppHeader, Button, Screen, Txt } from '@/components/ui';
-import { palette } from '@/constants/theme';
+import { lightPalette } from '@/constants/theme';
 
 /**
  * On-brand placeholder used by screens that are scaffolded but not yet fully
@@ -31,16 +31,16 @@ export function Placeholder({
             width: 72,
             height: 72,
             borderRadius: 36,
-            backgroundColor: palette.divider,
+            backgroundColor: lightPalette.border,
             alignItems: 'center',
             justifyContent: 'center',
             marginBottom: 22,
           }}>
-          <Feather name={icon} size={30} color={palette.secondary} />
+          <Feather name={icon} size={30} color={lightPalette.textMuted} />
         </View>
         <Txt variant="section" style={{ textAlign: 'center' }}>{title}</Txt>
         {note && (
-          <Txt variant="secondary" color={palette.muted} style={{ textAlign: 'center', marginTop: 10, maxWidth: 300 }}>
+          <Txt variant="secondary" color={lightPalette.textMuted} style={{ textAlign: 'center', marginTop: 10, maxWidth: 300 }}>
             {note}
           </Txt>
         )}

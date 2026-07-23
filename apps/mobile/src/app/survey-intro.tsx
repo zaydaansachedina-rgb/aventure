@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Txt } from '@/components/ui';
-import { Fonts, palette, Spacing } from '@/constants/theme';
+import { Fonts, lightPalette, Spacing } from '@/constants/theme';
 
 /**
  * Survey intro — sets expectations and can't be skipped (no skip / back affordance).
@@ -61,11 +61,11 @@ export default function Screen() {
 
       <Animated.View
         style={[styles.body, { opacity: fade, transform: [{ translateY: rise }] }]}>
-        <Txt variant="label" color={palette.primary} style={styles.kicker}>
+        <Txt variant="label" color={lightPalette.textMuted} style={styles.kicker}>
           Personality survey
         </Txt>
         <Txt style={styles.title}>Let’s find your vibe</Txt>
-        <Txt variant="body" color={palette.muted} style={styles.subtitle}>
+        <Txt variant="body" color={lightPalette.textMuted} style={styles.subtitle}>
           A few questions so your quests actually fit you. Everyone does it once,
           it’s how the crew’s nights come out right.
         </Txt>
@@ -74,13 +74,13 @@ export default function Screen() {
           {POINTS.map((p) => (
             <View key={p.title} style={styles.pointRow}>
               <View style={styles.pointIcon}>
-                <Feather name={p.icon} size={18} color={palette.secondary} />
+                <Feather name={p.icon} size={18} color={lightPalette.textMuted} />
               </View>
               <View style={{ flex: 1 }}>
-                <Txt variant="crew" color={palette.ink}>
+                <Txt variant="crew" color={lightPalette.textPrimary}>
                   {p.title}
                 </Txt>
-                <Txt variant="secondary" color={palette.muted} style={{ marginTop: 2 }}>
+                <Txt variant="secondary" color={lightPalette.textMuted} style={{ marginTop: 2 }}>
                   {p.body}
                 </Txt>
               </View>
@@ -97,10 +97,10 @@ export default function Screen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: palette.bg },
+  root: { flex: 1, backgroundColor: lightPalette.background },
   body: { flex: 1, paddingHorizontal: Spacing.section, justifyContent: 'center' },
   kicker: { marginBottom: 12 },
-  title: { fontFamily: Fonts.displayBold, fontSize: 32, lineHeight: 39, color: palette.ink },
+  title: { fontFamily: Fonts.displayBold, fontSize: 32, lineHeight: 39, color: lightPalette.textPrimary },
   subtitle: { marginTop: 12, maxWidth: 330 },
   points: { marginTop: Spacing.five },
   pointRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: Spacing.section },
@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: palette.divider,
+    backgroundColor: lightPalette.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,

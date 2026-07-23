@@ -57,7 +57,7 @@ export default function Layout03Bento() {
           </View>
 
           <Pressable style={[styles.tile, styles.halfTile]}>
-            <View style={[styles.miniChip, { backgroundColor: 'rgba(232,150,90,0.14)' }]}>
+            <View style={[styles.miniChip, { backgroundColor: 'rgba(232,85,127,0.14)' }]}>
               <Text style={{ color: nw.color.ember, fontFamily: nw.font.bodyMed, fontSize: 10.5 }}>{waitingCrew.chip}</Text>
             </View>
             <View style={{ flex: 1 }} />
@@ -75,7 +75,7 @@ export default function Layout03Bento() {
             <Text style={styles.tileName}>{quietCrew.name}</Text>
             <Text style={styles.tileDetail}>{quietCrew.detail}</Text>
           </View>
-          <View style={[styles.miniChip, { backgroundColor: 'rgba(159,179,154,0.12)' }]}>
+          <View style={[styles.miniChip, { backgroundColor: 'rgba(47,94,70,0.12)' }]}>
             <Text style={{ color: nw.color.sage, fontFamily: nw.font.bodyMed, fontSize: 10.5 }}>{quietCrew.chip}</Text>
           </View>
         </Pressable>
@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   heroTile: {
-    borderColor: 'rgba(232,150,90,0.25)',
+    borderColor: 'rgba(232,85,127,0.25)',
     marginBottom: 12,
   },
   liveChip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', marginBottom: 12 },

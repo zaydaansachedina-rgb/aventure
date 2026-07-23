@@ -20,7 +20,7 @@ export default function Layout04Campfire() {
     <View style={styles.root}>
       {/* warm floor glow rising from the fire */}
       <LinearGradient
-        colors={['transparent', 'rgba(201,118,63,0.18)', 'rgba(232,150,90,0.34)']}
+        colors={['transparent', 'rgba(232,85,127,0.18)', 'rgba(232,85,127,0.34)']}
         locations={[0.35, 0.75, 1]}
         style={StyleSheet.absoluteFill}
       />
@@ -86,10 +86,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     height: 48,
     borderRadius: nw.radius.pill,
-    shadowColor: nw.color.ember,
-    shadowOpacity: 0.5,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 0 },
   },
   ctaTxt: { fontFamily: nw.font.bodyBold, fontSize: 15, color: nw.color.emberInk },
 

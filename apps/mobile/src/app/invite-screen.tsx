@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Share, StyleSheet, View } from 'react-native';
 import { AppHeader, Button, Screen, Txt } from '@/components/ui';
-import { Fonts, palette, radius } from '@/constants/theme';
+import { Fonts, lightPalette, radius } from '@/constants/theme';
 
 const CREW = 'The Usual Suspects';
 const CODE = 'A7K2Q9';
@@ -37,12 +37,12 @@ export default function InviteScreen() {
       <View style={{ flex: 1, padding: 24, justifyContent: 'space-between' }}>
         <View>
           <Txt variant="section">Your crew is ready.</Txt>
-          <Txt variant="secondary" color={palette.muted} style={{ marginTop: 6 }}>
+          <Txt variant="secondary" color={lightPalette.textMuted} style={{ marginTop: 6 }}>
             {`Share this code or link so friends can join “${CREW}”.`}
           </Txt>
 
           {/* 6-character code */}
-          <Txt variant="label" color={palette.muted} style={{ marginTop: 28 }}>Crew code</Txt>
+          <Txt variant="label" color={lightPalette.textMuted} style={{ marginTop: 28 }}>Crew code</Txt>
           <View style={styles.codeRow}>
             {CODE.split('').map((ch, i) => (
               <View key={i} style={styles.codeBox}>
@@ -57,14 +57,14 @@ export default function InviteScreen() {
           />
 
           {/* shareable link */}
-          <Txt variant="label" color={palette.muted} style={{ marginTop: 26 }}>Invite link</Txt>
+          <Txt variant="label" color={lightPalette.textMuted} style={{ marginTop: 26 }}>Invite link</Txt>
           <Pressable style={styles.linkRow} onPress={() => flagCopied('link')}>
-            <Feather name="link" size={16} color={palette.secondary} />
+            <Feather name="link" size={16} color={lightPalette.textMuted} />
             <Txt variant="body" style={{ flex: 1, marginLeft: 10, fontSize: 15 }}>{LINK}</Txt>
             <Feather
               name={copied === 'link' ? 'check' : 'copy'}
               size={18}
-              color={copied === 'link' ? palette.success : palette.muted}
+              color={copied === 'link' ? lightPalette.success : lightPalette.textMuted}
             />
           </Pressable>
         </View>
@@ -81,8 +81,8 @@ export default function InviteScreen() {
 function CopyRow({ label, done, onPress }: { label: string; done: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={styles.copyBtn} hitSlop={8}>
-      <Feather name={done ? 'check' : 'copy'} size={16} color={done ? palette.success : palette.ink} />
-      <Txt variant="button" color={done ? palette.success : palette.ink} style={{ marginLeft: 8 }}>
+      <Feather name={done ? 'check' : 'copy'} size={16} color={done ? lightPalette.success : lightPalette.textPrimary} />
+      <Txt variant="button" color={done ? lightPalette.success : lightPalette.textPrimary} style={{ marginLeft: 8 }}>
         {label}
       </Txt>
     </Pressable>
@@ -96,8 +96,8 @@ const styles = StyleSheet.create({
     height: 58,
     borderRadius: radius.input,
     borderWidth: 1,
-    borderColor: palette.primary,
-    backgroundColor: palette.card,
+    borderColor: lightPalette.primary,
+    backgroundColor: lightPalette.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -117,8 +117,8 @@ const styles = StyleSheet.create({
     height: 50,
     borderRadius: radius.input,
     borderWidth: 1,
-    borderColor: palette.divider,
-    backgroundColor: palette.card,
+    borderColor: lightPalette.border,
+    backgroundColor: lightPalette.surface,
     paddingHorizontal: 16,
   },
 });

@@ -1,23 +1,27 @@
 /**
- * Quest Reveal — the emotional centrepiece, Nature × Warm. The whole crew lands
- * here at once and the quest name *erupts*. Drama comes from choreography over a
- * dark moss canvas: an ember bloom swells behind the title, the name springs up
- * with a heavy + success haptic, an ember underline draws out, then the full plan
- * staggers in below and the CTA settles last.
+ * Quest Reveal — the emotional centrepiece, DUSK MODE (docs/build-tasks.md
+ * Task 6). The whole crew lands here at once and the quest name *erupts*.
+ * Drama comes from choreography over the deep-plum dusk canvas: an accent bloom
+ * swells behind the title, the name springs up with a heavy + success haptic,
+ * an accent underline draws out, then the plan staggers in and the CTA settles
+ * last.
+ *
+ * Approved layout exception: the itinerary is a single connected vertical
+ * thread — numbered waypoint nodes linked by a continuous line (Now = accent,
+ * upcoming stops = surfaceRaised tones), not stacked rows.
  *
  * Web→RN: CSS @keyframes → native-driver Animated (spring for the erupt, timing +
- * stagger for settle); radial bloom → stacked ember discs scaled by build ×
+ * stagger for settle); radial bloom → stacked accent discs scaled by build ×
  * breathing × a bloom "kick"; haptics via expo-haptics (lazy-required, no-ops if
  * absent). "Everyone sees it at once" is server-authoritative — we animate on mount.
  * // TODO: trigger from server Realtime broadcast.
  */
-import { useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { Stack, useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WarmButton } from '@/components/warm';
-import { nw } from '@/theme/natureWarm';
+import { Button, Screen } from '@/components/ui';
+import { Fonts, duskPalette } from '@/constants/theme';
 
 /* --------------------------------------------------------------- haptics */
 type HapticsModule = {
@@ -157,10 +161,12 @@ export default function QuestReveal() {
   const glowT = Animated.multiply(Animated.multiply(glowScale, glowPulse), glowKick);
 
   return (
-    <View style={styles.root}>
-      <StatusBar style="dark" />
+    <Screen mode="dusk">
+      {/* Designated dusk-mode screen (docs/build-tasks.md): every crossing of
+          the light/dusk boundary uses this same cross-fade, both directions. */}
+      <Stack.Screen options={{ animation: 'fade', contentStyle: { backgroundColor: duskPalette.background } }} />
 
-      {/* warm ember bloom — stacked discs, scaled by build × breathing × kick */}
+      {/* accent bloom — stacked discs, scaled by build × breathing × kick */}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: glowOpacity, transform: [{ scale: glowT }] }]}>
         <GlowDisc size={480} opacity={0.06} />
         <GlowDisc size={340} opacity={0.09} />
@@ -183,30 +189,46 @@ export default function QuestReveal() {
           <Text style={styles.sub}>Everything&apos;s booked and paid. Just show up.</Text>
         </Animated.View>
 
+        {/* Itinerary — one connected thread: numbered waypoint nodes, Now → Next
+            → Later. Node 1 (current) is accent; upcoming nodes fade to
+            surfaceRaised tones ("hasn't happened yet" vs "happening now"). */}
         <View style={styles.stops}>
-          {STOPS.map((s, i) => (
-            <Animated.View
-              key={s.n}
-              style={{
-                opacity: stopAnims[i],
-                transform: [{ translateY: stopAnims[i].interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
-              }}>
-              <View style={styles.stopRow}>
-                <View style={styles.stopNum}>
-                  <Text style={styles.stopNumTxt}>{i + 1}</Text>
+          {STOPS.map((s, i) => {
+            const isNow = i === 0;
+            const stage = i === 0 ? 'Now' : i === 1 ? 'Next' : 'Later';
+            return (
+              <Animated.View
+                key={s.n}
+                style={{
+                  opacity: stopAnims[i],
+                  transform: [{ translateY: stopAnims[i].interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
+                }}>
+                <View style={styles.stopRow}>
+                  <View style={styles.nodeCol}>
+                    <View style={[styles.node, isNow ? styles.nodeNow : styles.nodeUpcoming]}>
+                      <Text style={[styles.nodeNum, isNow ? styles.nodeNumNow : styles.nodeNumUpcoming]}>{i + 1}</Text>
+                    </View>
+                    {i < STOPS.length - 1 && <View style={styles.thread} />}
+                  </View>
+                  <View style={styles.stopBody}>
+                    <Text style={styles.stopName}>{s.n}</Text>
+                    <Text style={styles.stopMeta}>
+                      <Text style={[styles.stage, isNow ? styles.stageNow : styles.stageUpcoming]}>{stage}</Text>
+                      {'  ·  '}
+                      {s.t}
+                    </Text>
+                  </View>
                 </View>
-                <Text style={styles.stopName}>{s.n}</Text>
-                <Text style={styles.stopTime}>{s.t}</Text>
-              </View>
-            </Animated.View>
-          ))}
+              </Animated.View>
+            );
+          })}
         </View>
       </View>
 
       <Animated.View style={[styles.footer, { paddingBottom: insets.bottom + 24, opacity: ctaOpacity, transform: [{ translateY: ctaY }] }]}>
-        <WarmButton label="See the plan" icon="arrow-right" onPress={() => router.push('/quest-command')} />
+        <Button mode="dusk" height={54} label="See the plan" icon="arrow-right" onPress={() => router.push('/quest-command')} />
       </Animated.View>
-    </View>
+    </Screen>
   );
 }
 
@@ -223,7 +245,7 @@ function GlowDisc({ size, opacity }: { size: number; opacity: number }) {
         marginLeft: -size / 2,
         marginTop: -size / 2,
         borderRadius: size / 2,
-        backgroundColor: nw.color.ember,
+        backgroundColor: duskPalette.accent,
         opacity,
       }}
     />
@@ -231,26 +253,29 @@ function GlowDisc({ size, opacity }: { size: number; opacity: number }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: nw.color.base },
   body: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
-  eyebrow: { fontFamily: nw.font.bodyBold, fontSize: 11.5, letterSpacing: 1.8, color: nw.color.ember, textAlign: 'center', marginBottom: 18 },
-  name: { fontFamily: nw.font.serif, fontSize: 42, lineHeight: 48, color: nw.color.cream, textAlign: 'center' },
-  underline: { height: 4, borderRadius: 2, backgroundColor: nw.color.ember, marginTop: 18 },
-  meta: { fontFamily: nw.font.serifMid, fontSize: 15, color: nw.color.creamDim, textAlign: 'center', marginTop: 22 },
-  sub: { fontFamily: nw.font.body, fontSize: 14, color: nw.color.sage, textAlign: 'center', marginTop: 8, maxWidth: 300 },
+  eyebrow: { fontFamily: Fonts.bodyBold, fontSize: 11.5, letterSpacing: 1.8, color: duskPalette.accent, textAlign: 'center', marginBottom: 18 },
+  name: { fontFamily: Fonts.displayBold, fontSize: 42, lineHeight: 48, color: duskPalette.textPrimary, textAlign: 'center' },
+  underline: { height: 4, borderRadius: 2, backgroundColor: duskPalette.accent, marginTop: 18 },
+  meta: { fontFamily: Fonts.display, fontSize: 15, color: duskPalette.textMuted, textAlign: 'center', marginTop: 22 },
+  sub: { fontFamily: Fonts.body, fontSize: 14, color: duskPalette.textMuted, textAlign: 'center', marginTop: 8, maxWidth: 300 },
 
   stops: { width: '100%', marginTop: 34 },
-  stopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 13,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: nw.color.line,
-  },
-  stopNum: { width: 26, height: 26, borderRadius: 13, backgroundColor: nw.color.ember, alignItems: 'center', justifyContent: 'center', marginRight: 14 },
-  stopNumTxt: { fontFamily: nw.font.bodyBold, fontSize: 12, color: nw.color.emberInk },
-  stopName: { flex: 1, fontFamily: nw.font.serifMid, fontSize: 16, color: nw.color.cream },
-  stopTime: { fontFamily: nw.font.body, fontSize: 13.5, color: nw.color.sage },
+  stopRow: { flexDirection: 'row', alignItems: 'stretch' },
+  nodeCol: { width: 26, alignItems: 'center', marginRight: 14, paddingTop: 2 },
+  node: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  nodeNow: { backgroundColor: duskPalette.accent },
+  nodeUpcoming: { backgroundColor: duskPalette.surfaceRaised },
+  nodeNum: { fontFamily: Fonts.bodyBold, fontSize: 12 },
+  nodeNumNow: { color: duskPalette.onAccent },
+  nodeNumUpcoming: { color: duskPalette.textMuted },
+  thread: { flex: 1, width: 2, backgroundColor: duskPalette.surfaceRaised, marginTop: 2 },
+  stopBody: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', paddingBottom: 20 },
+  stopName: { flex: 1, fontFamily: Fonts.display, fontSize: 16, color: duskPalette.textPrimary, marginRight: 10 },
+  stopMeta: { fontFamily: Fonts.body, fontSize: 13.5, color: duskPalette.textMuted },
+  stage: { fontFamily: Fonts.bodyBold, fontSize: 11, letterSpacing: 0.8, textTransform: 'uppercase' },
+  stageNow: { color: duskPalette.accent },
+  stageUpcoming: { color: duskPalette.textMuted },
 
   footer: { paddingHorizontal: 24 },
 });

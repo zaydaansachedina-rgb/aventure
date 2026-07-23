@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { AppHeader, Button, Screen, Txt } from '@/components/ui';
-import { Fonts, palette, radius } from '@/constants/theme';
+import { Fonts, lightPalette, radius } from '@/constants/theme';
 
 const LEN = 6;
 
@@ -22,7 +22,7 @@ export default function JoinCrew() {
       <View style={{ flex: 1, padding: 24, justifyContent: 'space-between' }}>
         <View>
           <Txt variant="section">Enter your crew code.</Txt>
-          <Txt variant="secondary" color={palette.muted} style={{ marginTop: 6, marginBottom: 28 }}>
+          <Txt variant="secondary" color={lightPalette.textMuted} style={{ marginTop: 6, marginBottom: 28 }}>
             The 6-character code a friend shared with you.
           </Txt>
 
@@ -37,7 +37,7 @@ export default function JoinCrew() {
                   style={[
                     styles.box,
                     {
-                      borderColor: ch || active ? palette.primary : palette.divider,
+                      borderColor: ch || active ? lightPalette.primary : lightPalette.border,
                       borderWidth: active ? 2 : 1,
                     },
                   ]}>
@@ -58,7 +58,7 @@ export default function JoinCrew() {
             style={styles.hidden}
           />
 
-          <Txt variant="caption" color={palette.muted} style={{ marginTop: 18 }}>
+          <Txt variant="caption" color={lightPalette.textMuted} style={{ marginTop: 18 }}>
             Don’t have a code? Ask a crew member to share their invite link.
           </Txt>
         </View>
@@ -79,10 +79,10 @@ const styles = StyleSheet.create({
     width: 48,
     height: 58,
     borderRadius: radius.input,
-    backgroundColor: palette.card,
+    backgroundColor: lightPalette.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  char: { fontFamily: Fonts.displayBold, fontSize: 24, color: palette.ink },
+  char: { fontFamily: Fonts.displayBold, fontSize: 24, color: lightPalette.textPrimary },
   hidden: { position: 'absolute', opacity: 0, height: 1, width: 1 },
 });

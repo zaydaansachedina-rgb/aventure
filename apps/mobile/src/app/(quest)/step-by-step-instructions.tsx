@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { AppHeader, Button, Card, Screen, StatusPill, Txt } from '@/components/ui';
-import { Fonts, palette } from '@/constants/theme';
+import { Fonts, lightPalette } from '@/constants/theme';
 
 /**
  * Step-by-step instructions — the detail view for the *current* stop. Everything
@@ -31,7 +31,7 @@ export default function StepByStepInstructions() {
 
       <View style={{ padding: 20 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Txt variant="label" color={palette.primary}>
+          <Txt variant="label" color={lightPalette.textMuted}>
             Stop 1 of 3
           </Txt>
           <StatusPill kind="waiting" label="Now" />
@@ -40,14 +40,14 @@ export default function StepByStepInstructions() {
           Cocktails at The Cloak Bar
         </Txt>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
-          <Feather name="map-pin" size={15} color={palette.muted} style={{ marginRight: 6 }} />
-          <Txt variant="secondary" color={palette.muted}>
+          <Feather name="map-pin" size={15} color={lightPalette.textMuted} style={{ marginRight: 6 }} />
+          <Txt variant="secondary" color={lightPalette.textMuted}>
             49 Tank House Lane · 8:00 PM
           </Txt>
         </View>
 
         {/* how to get in */}
-        <Txt variant="label" color={palette.muted} style={{ marginTop: 26, marginBottom: 14 }}>
+        <Txt variant="label" color={lightPalette.textMuted} style={{ marginTop: 26, marginBottom: 14 }}>
           How to get in
         </Txt>
         {STEPS.map((s, i) => (
@@ -57,12 +57,12 @@ export default function StepByStepInstructions() {
                 width: 28,
                 height: 28,
                 borderRadius: 14,
-                backgroundColor: palette.secondary,
+                backgroundColor: lightPalette.border,
                 alignItems: 'center',
                 justifyContent: 'center',
                 marginRight: 14,
               }}>
-              <Txt variant="caption" color={palette.white} style={{ fontFamily: Fonts.bodyBold }}>
+              <Txt variant="caption" color={lightPalette.textPrimary} style={{ fontFamily: Fonts.bodyBold }}>
                 {i + 1}
               </Txt>
             </View>
@@ -74,12 +74,12 @@ export default function StepByStepInstructions() {
 
         {/* reservation */}
         <Card style={{ marginTop: 10 }}>
-          <Txt variant="label" color={palette.muted}>
+          <Txt variant="label" color={lightPalette.textMuted}>
             Reservation
           </Txt>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>
             <View>
-              <Txt variant="secondary" color={palette.muted}>
+              <Txt variant="secondary" color={lightPalette.textMuted}>
                 Party
               </Txt>
               <Txt variant="body" style={{ marginTop: 4 }}>
@@ -87,7 +87,7 @@ export default function StepByStepInstructions() {
               </Txt>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
-              <Txt variant="secondary" color={palette.muted}>
+              <Txt variant="secondary" color={lightPalette.textMuted}>
                 Confirmation
               </Txt>
               <Txt variant="body" style={{ marginTop: 4, fontFamily: Fonts.bodyBold }}>
@@ -98,7 +98,7 @@ export default function StepByStepInstructions() {
         </Card>
 
         {/* good to know */}
-        <Txt variant="label" color={palette.muted} style={{ marginTop: 26, marginBottom: 14 }}>
+        <Txt variant="label" color={lightPalette.textMuted} style={{ marginTop: 26, marginBottom: 14 }}>
           Good to know
         </Txt>
         <Card>
@@ -110,13 +110,13 @@ export default function StepByStepInstructions() {
                 alignItems: 'center',
                 paddingVertical: 12,
                 borderTopWidth: i === 0 ? 0 : 0.5,
-                borderTopColor: palette.divider,
+                borderTopColor: lightPalette.border,
               }}>
-              <Feather name={g.icon} size={17} color={palette.secondary} style={{ marginRight: 12 }} />
+              <Feather name={g.icon} size={17} color={lightPalette.textMuted} style={{ marginRight: 12 }} />
               <Txt variant="body" style={{ flex: 1 }}>
                 {g.label}
               </Txt>
-              <Txt variant="body" color={palette.muted}>
+              <Txt variant="body" color={lightPalette.textMuted}>
                 {g.value}
               </Txt>
             </View>

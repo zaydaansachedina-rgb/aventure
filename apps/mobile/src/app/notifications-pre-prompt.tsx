@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Txt } from '@/components/ui';
-import { Fonts, palette, Spacing } from '@/constants/theme';
+import { Fonts, lightPalette, Spacing } from '@/constants/theme';
 
 /**
  * FLAG — optional native dependency.
@@ -62,16 +62,16 @@ export default function Screen() {
 
       <View style={styles.topBar}>
         <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Feather name="chevron-left" size={26} color={palette.ink} />
+          <Feather name="chevron-left" size={26} color={lightPalette.textPrimary} />
         </Pressable>
       </View>
 
       <View style={styles.body}>
         <View style={styles.iconWrap}>
-          <Feather name="bell" size={34} color={palette.primary} />
+          <Feather name="bell" size={34} color={lightPalette.textPrimary} />
         </View>
         <Txt style={styles.title}>Stay in the loop</Txt>
-        <Txt variant="body" color={palette.muted} style={styles.subtitle}>
+        <Txt variant="body" color={lightPalette.textMuted} style={styles.subtitle}>
           Aventure runs on timing. Without notifications, the waiting room mechanic
           breaks and quests can’t complete.
         </Txt>
@@ -80,13 +80,13 @@ export default function Screen() {
           {REASONS.map((r) => (
             <View key={r.title} style={styles.reasonRow}>
               <View style={styles.reasonIcon}>
-                <Feather name={r.icon} size={18} color={palette.secondary} />
+                <Feather name={r.icon} size={18} color={lightPalette.textMuted} />
               </View>
               <View style={{ flex: 1 }}>
-                <Txt variant="crew" color={palette.ink}>
+                <Txt variant="crew" color={lightPalette.textPrimary}>
                   {r.title}
                 </Txt>
-                <Txt variant="secondary" color={palette.muted} style={{ marginTop: 2 }}>
+                <Txt variant="secondary" color={lightPalette.textMuted} style={{ marginTop: 2 }}>
                   {r.body}
                 </Txt>
               </View>
@@ -98,7 +98,7 @@ export default function Screen() {
       <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.section }]}>
         <Button label="Turn on notifications" icon="bell" onPress={enable} />
         <Pressable onPress={next} hitSlop={8} style={styles.notNow}>
-          <Txt variant="button" color={palette.muted}>
+          <Txt variant="button" color={lightPalette.textMuted}>
             Not now
           </Txt>
         </Pressable>
@@ -108,19 +108,19 @@ export default function Screen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: palette.bg },
+  root: { flex: 1, backgroundColor: lightPalette.background },
   topBar: { height: 44, justifyContent: 'center', paddingHorizontal: Spacing.four },
   body: { flex: 1, paddingHorizontal: Spacing.section, paddingTop: Spacing.two },
   iconWrap: {
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: '#FBE3D6', // soft terracotta tint
+    backgroundColor: lightPalette.border, // neutral icon disc
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.section,
   },
-  title: { fontFamily: Fonts.displayBold, fontSize: 30, lineHeight: 37, color: palette.ink },
+  title: { fontFamily: Fonts.displayBold, fontSize: 30, lineHeight: 37, color: lightPalette.textPrimary },
   subtitle: { marginTop: 10 },
   reasons: { marginTop: Spacing.five },
   reasonRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: Spacing.section },
@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: palette.divider,
+    backgroundColor: lightPalette.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,

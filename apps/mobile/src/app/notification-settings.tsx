@@ -5,7 +5,7 @@
  */
 import { StyleSheet, Switch, View } from 'react-native';
 import { AppHeader, Card, Screen, Txt } from '@/components/ui';
-import { palette } from '@/constants/theme';
+import { lightPalette } from '@/constants/theme';
 import { useSettings, type NotificationPrefs } from '@/data/settings';
 
 const ROWS: { key: keyof NotificationPrefs; label: string; hint: string }[] = [
@@ -27,14 +27,14 @@ export default function NotificationSettings() {
             <View key={r.key} style={[styles.row, i > 0 && styles.divider]}>
               <View style={{ flex: 1, marginRight: 14 }}>
                 <Txt variant="body" style={{ fontSize: 15 }}>{r.label}</Txt>
-                <Txt variant="caption" color={palette.muted} style={{ marginTop: 3 }}>{r.hint}</Txt>
+                <Txt variant="caption" color={lightPalette.textMuted} style={{ marginTop: 3 }}>{r.hint}</Txt>
               </View>
               <Switch
                 value={notifications[r.key]}
                 onValueChange={() => toggleNotification(r.key)}
-                trackColor={{ true: palette.primary, false: palette.divider }}
-                thumbColor={palette.white}
-                ios_backgroundColor={palette.divider}
+                trackColor={{ true: lightPalette.primary, false: lightPalette.border }}
+                thumbColor="#FFFFFF"
+                ios_backgroundColor={lightPalette.border}
               />
             </View>
           ))}
@@ -46,5 +46,5 @@ export default function NotificationSettings() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 16 },
-  divider: { borderTopWidth: 0.5, borderTopColor: palette.divider },
+  divider: { borderTopWidth: 0.5, borderTopColor: lightPalette.border },
 });

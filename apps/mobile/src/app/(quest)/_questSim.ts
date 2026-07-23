@@ -11,7 +11,7 @@
  * not a route.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { palette } from '@/constants/theme';
+import { lightPalette } from '@/constants/theme';
 
 /* --------------------------------------------------------------- Crew */
 
@@ -25,11 +25,11 @@ export type CrewMember = {
 
 /** The crew on this quest. "You" (the current user) is Kira. */
 export const CREW: CrewMember[] = [
-  { id: 'zm', name: 'Zayd', initials: 'ZM', color: palette.avA },
-  { id: 'ka', name: 'Kira', initials: 'KA', color: palette.avB, isCurrentUser: true },
-  { id: 'jp', name: 'Jude', initials: 'JP', color: palette.avC },
-  { id: 'rs', name: 'Remi', initials: 'RS', color: palette.avD },
-  { id: 'ma', name: 'Mara', initials: 'MA', color: palette.avA },
+  { id: 'zm', name: 'Zayd', initials: 'ZM', color: lightPalette.accent },
+  { id: 'ka', name: 'Kira', initials: 'KA', color: lightPalette.success, isCurrentUser: true },
+  { id: 'jp', name: 'Jude', initials: 'JP', color: lightPalette.textMuted },
+  { id: 'rs', name: 'Remi', initials: 'RS', color: lightPalette.accent },
+  { id: 'ma', name: 'Mara', initials: 'MA', color: lightPalette.accent },
 ];
 
 /** The chosen quest carried into the waiting room. */

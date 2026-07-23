@@ -9,7 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppHeader, Card, Screen, Txt } from '@/components/ui';
-import { palette } from '@/constants/theme';
+import { lightPalette } from '@/constants/theme';
 
 const MEMORIES: { quest: string; crew: string; date: string; rating: number }[] = [
   { quest: 'Sunset Kayak & Tacos', crew: 'The Usual Suspects', date: 'May 24', rating: 5 },
@@ -20,14 +20,14 @@ const MEMORIES: { quest: string; crew: string; date: string; rating: number }[] 
 ];
 
 /**
- * Warm-toned photo placeholders — a subtle amber / sage / warm-charcoal gradient
+ * Warm-toned photo placeholders — a subtle amber / sage / warm-linen gradient
  * with a faint image glyph, on-theme for Golden Hour. Replaces the old flat
  * primary-color blocks that read as broken images on the light canvas.
  */
 const PLACEHOLDER_TILES: [string, string][] = [
   ['#EBD3B8', '#D9B892'], // warm amber
   ['#CBD5BF', '#AFC0A0'], // soft sage
-  ['#D8CFC2', '#B9AE9E'], // warm charcoal-linen
+  [lightPalette.background, lightPalette.border], // pale warm fade
 ];
 
 function MemoryTile({ colors }: { colors: [string, string] }) {
@@ -44,7 +44,7 @@ export default function QuestHistory() {
     <Screen>
       <AppHeader wordmark={false} title="Memories" back />
       <Screen scroll contentStyle={{ padding: 20, paddingBottom: 40 }}>
-        <Txt variant="secondary" color={palette.muted} style={{ marginBottom: 18 }}>
+        <Txt variant="secondary" color={lightPalette.textMuted} style={{ marginBottom: 18 }}>
           Every quest your crews have finished. Tap one to relive it.
         </Txt>
         {MEMORIES.map((m) => (
@@ -53,13 +53,13 @@ export default function QuestHistory() {
               <View style={styles.row}>
                 <View style={{ flex: 1 }}>
                   <Txt variant="crew">{m.quest}</Txt>
-                  <Txt variant="caption" color={palette.muted} style={{ marginTop: 3 }}>
+                  <Txt variant="caption" color={lightPalette.textMuted} style={{ marginTop: 3 }}>
                     {m.crew} · {m.date}
                   </Txt>
                 </View>
                 <View style={styles.stars}>
                   {Array.from({ length: m.rating }).map((_, i) => (
-                    <Feather key={i} name="star" size={13} color={palette.primary} />
+                    <Feather key={i} name="star" size={13} color={lightPalette.textPrimary} />
                   ))}
                 </View>
               </View>

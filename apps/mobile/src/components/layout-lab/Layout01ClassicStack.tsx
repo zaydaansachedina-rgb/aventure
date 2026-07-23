@@ -26,7 +26,7 @@ function CrewRow({ name, chip, detail, waiting }: { name: string; chip: string; 
         <Text style={styles.crewName}>{name}</Text>
         <Text style={styles.crewDetail}>{detail}</Text>
       </View>
-      <View style={[styles.chip, { backgroundColor: waiting ? 'rgba(232,150,90,0.14)' : 'rgba(159,179,154,0.12)' }]}>
+      <View style={[styles.chip, { backgroundColor: waiting ? 'rgba(232,85,127,0.14)' : 'rgba(47,94,70,0.12)' }]}>
         <Text style={{ color: waiting ? nw.color.ember : nw.color.sage, fontFamily: nw.font.bodyMed, fontSize: 11.5 }}>
           {chip}
         </Text>
@@ -91,13 +91,9 @@ const styles = StyleSheet.create({
     backgroundColor: nw.color.surface,
     borderRadius: nw.radius.card,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(232,150,90,0.25)',
+    borderColor: 'rgba(232,85,127,0.25)',
     padding: 20,
     overflow: 'hidden',
-    shadowColor: nw.color.ember,
-    shadowOpacity: 0.18,
-    shadowRadius: 22,
-    shadowOffset: { width: 0, height: 10 },
   },
   liveChip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', marginBottom: 14 },
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: nw.color.ember, marginRight: 7 },

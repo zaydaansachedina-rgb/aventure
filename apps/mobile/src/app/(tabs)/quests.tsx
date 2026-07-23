@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: nw.color.line,
   },
-  segOn: { backgroundColor: 'rgba(232,150,90,0.16)', borderColor: 'rgba(232,150,90,0.4)' },
+  segOn: { backgroundColor: 'rgba(232,85,127,0.16)', borderColor: 'rgba(232,85,127,0.4)' },
   segTxt: { fontFamily: nw.font.bodyMed, fontSize: 13, color: nw.color.sage },
   segTxtOn: { fontFamily: nw.font.bodyBold, color: nw.color.ember },
   badge: {

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Txt } from '@/components/ui';
-import { Fonts, palette, radius, Spacing } from '@/constants/theme';
+import { Fonts, lightPalette, radius, Spacing } from '@/constants/theme';
 
 /**
  * Privacy confirmation — two checkboxes, not a wall of legal text. Both must be
@@ -15,7 +15,7 @@ import { Fonts, palette, radius, Spacing } from '@/constants/theme';
 function Checkbox({ checked }: { checked: boolean }) {
   return (
     <View style={[styles.box, checked && styles.boxChecked]}>
-      {checked && <Feather name="check" size={16} color={palette.ink} />}
+      {checked && <Feather name="check" size={16} color={lightPalette.onAccent} />}
     </View>
   );
 }
@@ -36,14 +36,14 @@ function ConsentRow({
   return (
     <Pressable onPress={onToggle} style={styles.row}>
       <Checkbox checked={checked} />
-      <Txt variant="body" color={palette.ink} style={styles.rowText}>
+      <Txt variant="body" color={lightPalette.textPrimary} style={styles.rowText}>
         {prefix}
-        <Txt variant="body" color={palette.secondary} style={styles.link}>
+        <Txt variant="body" color={lightPalette.textPrimary} style={styles.link}>
           {linkLabel}
         </Txt>
       </Txt>
       <Pressable onPress={() => Linking.openURL(url)} hitSlop={10} style={styles.openLink}>
-        <Feather name="external-link" size={16} color={palette.secondary} />
+        <Feather name="external-link" size={16} color={lightPalette.textPrimary} />
       </Pressable>
     </Pressable>
   );
@@ -63,13 +63,13 @@ export default function Screen() {
 
       <View style={styles.topBar}>
         <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Feather name="chevron-left" size={26} color={palette.ink} />
+          <Feather name="chevron-left" size={26} color={lightPalette.textPrimary} />
         </Pressable>
       </View>
 
       <View style={styles.body}>
         <Txt style={styles.title}>One quick agreement</Txt>
-        <Txt variant="body" color={palette.muted} style={styles.subtitle}>
+        <Txt variant="body" color={lightPalette.textMuted} style={styles.subtitle}>
           The short version: we keep your data private and only use it to plan better
           quests. Tick both to continue.
         </Txt>
@@ -105,15 +105,15 @@ export default function Screen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: palette.bg },
+  root: { flex: 1, backgroundColor: lightPalette.background },
   topBar: { height: 44, justifyContent: 'center', paddingHorizontal: Spacing.four },
   body: { flex: 1, paddingHorizontal: Spacing.section, paddingTop: Spacing.two },
-  title: { fontFamily: Fonts.displayBold, fontSize: 30, lineHeight: 37, color: palette.ink },
+  title: { fontFamily: Fonts.displayBold, fontSize: 30, lineHeight: 37, color: lightPalette.textPrimary },
   subtitle: { marginTop: 10, marginBottom: Spacing.five },
   card: {
-    backgroundColor: palette.card,
+    backgroundColor: lightPalette.surface,
     borderWidth: 0.5,
-    borderColor: palette.divider,
+    borderColor: lightPalette.border,
     borderRadius: radius.card,
     paddingHorizontal: 16,
   },
@@ -121,16 +121,16 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, marginLeft: 14 },
   link: { fontFamily: Fonts.bodyMedium },
   openLink: { paddingLeft: 10 },
-  divider: { height: 1, backgroundColor: palette.divider },
+  divider: { height: 1, backgroundColor: lightPalette.border },
   box: {
     width: 24,
     height: 24,
     borderRadius: 6,
     borderWidth: 1.5,
-    borderColor: palette.muted,
+    borderColor: lightPalette.textMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  boxChecked: { backgroundColor: palette.primary, borderColor: palette.primary },
+  boxChecked: { backgroundColor: lightPalette.primary, borderColor: lightPalette.primary },
   footer: { paddingHorizontal: Spacing.section },
 });

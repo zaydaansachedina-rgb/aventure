@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(232,150,90,0.14)',
+    backgroundColor: 'rgba(232,85,127,0.14)',
     paddingHorizontal: 11,
     height: 26,
     borderRadius: nw.radius.pill,
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
     backgroundColor: nw.color.surface,
     borderRadius: nw.radius.card,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(232,150,90,0.22)',
+    borderColor: 'rgba(232,85,127,0.22)',
     padding: 18,
     marginTop: 12,
   },

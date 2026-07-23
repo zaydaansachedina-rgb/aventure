@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppHeader, Card, Screen, SectionLabel, Txt } from '@/components/ui';
-import { Fonts, palette, radius } from '@/constants/theme';
+import { Fonts, lightPalette, radius } from '@/constants/theme';
 
 const USER = { name: 'Zaydaan', age: 22, city: 'Toronto', initial: 'Z' };
 
@@ -48,14 +48,14 @@ export default function UserProfile() {
         {/* Identity */}
         <View style={{ alignItems: 'center' }}>
           <View style={styles.avatar}>
-            <Txt style={{ fontFamily: Fonts.bodyBold, fontSize: 34, color: palette.white }}>
+            <Txt style={{ fontFamily: Fonts.bodyBold, fontSize: 34, color: lightPalette.onAccent }}>
               {USER.initial}
             </Txt>
           </View>
           <Txt variant="section" style={{ marginTop: 14 }}>
             {USER.name}
           </Txt>
-          <Txt variant="secondary" color={palette.muted} style={{ marginTop: 2 }}>
+          <Txt variant="secondary" color={lightPalette.textMuted} style={{ marginTop: 2 }}>
             {USER.age} · {USER.city}
           </Txt>
         </View>
@@ -64,10 +64,10 @@ export default function UserProfile() {
         <Card style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 20 }}>
           {STATS.map(([n, l]) => (
             <View key={l} style={{ alignItems: 'center' }}>
-              <Txt variant="section" color={palette.secondary}>
+              <Txt variant="section" color={lightPalette.textPrimary}>
                 {n}
               </Txt>
-              <Txt variant="label" color={palette.muted} style={{ marginTop: 2 }}>
+              <Txt variant="label" color={lightPalette.textMuted} style={{ marginTop: 2 }}>
                 {l}
               </Txt>
             </View>
@@ -81,7 +81,7 @@ export default function UserProfile() {
         <Card style={{ padding: 0 }}>
           {SURVEY.map((s, i) => (
             <View key={s.q} style={[styles.surveyRow, i > 0 && styles.divider]}>
-              <Txt variant="caption" color={palette.muted}>
+              <Txt variant="caption" color={lightPalette.textMuted}>
                 {s.q}
               </Txt>
               <Txt variant="body" style={{ fontSize: 15, marginTop: 3 }}>
@@ -102,13 +102,13 @@ export default function UserProfile() {
                 <Txt variant="crew" style={{ fontSize: 15 }}>
                   {h.quest}
                 </Txt>
-                <Txt variant="caption" color={palette.muted} style={{ marginTop: 2 }}>
+                <Txt variant="caption" color={lightPalette.textMuted} style={{ marginTop: 2 }}>
                   {h.date}
                 </Txt>
               </View>
               <View style={{ flexDirection: 'row', gap: 2 }}>
                 {Array.from({ length: h.rating }).map((_, j) => (
-                  <Feather key={j} name="star" size={12} color={palette.primary} />
+                  <Feather key={j} name="star" size={12} color={lightPalette.textPrimary} />
                 ))}
               </View>
             </View>
@@ -122,8 +122,8 @@ export default function UserProfile() {
             hitSlop={10}
             onPress={() => router.push('/bucket-lists')}
             style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
-            <Feather name="plus" size={14} color={palette.primary} />
-            <Txt variant="caption" color={palette.primary} style={{ marginLeft: 4 }}>
+            <Feather name="plus" size={14} color={lightPalette.textPrimary} />
+            <Txt variant="caption" color={lightPalette.textPrimary} style={{ marginLeft: 4 }}>
               Add
             </Txt>
           </Pressable>
@@ -134,13 +134,13 @@ export default function UserProfile() {
               <View
                 style={[
                   styles.check,
-                  { backgroundColor: b.done ? palette.success : 'transparent', borderColor: b.done ? palette.success : palette.divider },
+                  { backgroundColor: b.done ? lightPalette.success : 'transparent', borderColor: b.done ? lightPalette.success : lightPalette.border },
                 ]}>
-                {b.done && <Feather name="check" size={12} color={palette.white} />}
+                {b.done && <Feather name="check" size={12} color="#FFFFFF" />}
               </View>
               <Txt
                 variant="body"
-                color={b.done ? palette.muted : palette.ink}
+                color={b.done ? lightPalette.textMuted : lightPalette.textPrimary}
                 style={{ fontSize: 15, textDecorationLine: b.done ? 'line-through' : 'none' }}>
                 {b.text}
               </Txt>
@@ -160,11 +160,11 @@ export default function UserProfile() {
               onPress={() => {
                 // TODO: route to dedicated settings sub-screens when built.
               }}>
-              <Feather name={s.icon} size={18} color={palette.secondary} style={{ marginRight: 14 }} />
+              <Feather name={s.icon} size={18} color={lightPalette.textMuted} style={{ marginRight: 14 }} />
               <Txt variant="body" style={{ flex: 1, fontSize: 15 }}>
                 {s.label}
               </Txt>
-              <Feather name="chevron-right" size={18} color={palette.muted} />
+              <Feather name="chevron-right" size={18} color={lightPalette.textMuted} />
             </Pressable>
           ))}
         </Card>
@@ -172,8 +172,8 @@ export default function UserProfile() {
         <Pressable
           style={styles.signOut}
           onPress={() => router.replace('/auth')}>
-          <Feather name="log-out" size={17} color={palette.primary} style={{ marginRight: 8 }} />
-          <Txt variant="button" color={palette.primary}>
+          <Feather name="log-out" size={17} color={lightPalette.textPrimary} style={{ marginRight: 8 }} />
+          <Txt variant="button" color={lightPalette.textPrimary}>
             Sign out
           </Txt>
         </Pressable>
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
     width: 92,
     height: 92,
     borderRadius: 46,
-    backgroundColor: palette.avA,
+    backgroundColor: lightPalette.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 16,
   },
-  divider: { borderTopWidth: 0.5, borderTopColor: palette.divider },
+  divider: { borderTopWidth: 0.5, borderTopColor: lightPalette.border },
   signOut: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -228,6 +228,6 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: radius.button,
     borderWidth: 1,
-    borderColor: palette.divider,
+    borderColor: lightPalette.border,
   },
 });

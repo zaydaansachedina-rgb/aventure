@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Animated, View } from 'react-native';
 import { AppHeader, AvatarRow, Button, Screen, Txt } from '@/components/ui';
-import { palette } from '@/constants/theme';
+import { lightPalette } from '@/constants/theme';
 
 export default function QuestInitiated() {
   const router = useRouter();
@@ -27,15 +27,15 @@ export default function QuestInitiated() {
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <Animated.View
             style={{
-              width: 96, height: 96, borderRadius: 48, backgroundColor: palette.primary,
+              width: 96, height: 96, borderRadius: 48, backgroundColor: lightPalette.primary,
               alignItems: 'center', justifyContent: 'center', marginBottom: 24,
               transform: [{ scale: badgeScale }],
             }}>
-            <Txt variant="display" color={palette.ink}>★</Txt>
+            <Txt variant="display" color={lightPalette.onAccent}>★</Txt>
           </Animated.View>
           <Animated.View style={{ alignItems: 'center', opacity: rise, transform: [{ translateY: riseY }] }}>
             <Txt variant="display" style={{ textAlign: 'center' }}>A quest is brewing.</Txt>
-            <Txt variant="body" color={palette.muted} style={{ textAlign: 'center', marginTop: 12, maxWidth: 300 }}>
+            <Txt variant="body" color={lightPalette.textMuted} style={{ textAlign: 'center', marginTop: 12, maxWidth: 300 }}>
               Everyone in The Usual Suspects just got a notification. Pick your budget and the crew
               votes. No group-chat chaos.
             </Txt>
@@ -44,10 +44,10 @@ export default function QuestInitiated() {
                 size={38}
                 more="+2"
                 members={[
-                  { initials: 'ZM', color: palette.avA, ring: 'active' },
-                  { initials: 'KA', color: palette.avB, ring: 'active' },
-                  { initials: 'JP', color: palette.avC, ring: 'active' },
-                  { initials: 'RS', color: palette.avD, ring: 'active' },
+                  { initials: 'ZM', color: lightPalette.accent, ring: 'active' },
+                  { initials: 'KA', color: lightPalette.success, ring: 'active' },
+                  { initials: 'JP', color: lightPalette.textMuted, ring: 'active' },
+                  { initials: 'RS', color: lightPalette.accent, ring: 'active' },
                 ]}
               />
             </View>

@@ -68,7 +68,7 @@ export default function Layout02Spotlight() {
           const waiting = c.status === 'waiting';
           return (
             <View key={c.name} style={styles.card}>
-              <View style={[styles.cardChip, { backgroundColor: waiting ? 'rgba(232,150,90,0.14)' : 'rgba(159,179,154,0.12)' }]}>
+              <View style={[styles.cardChip, { backgroundColor: waiting ? 'rgba(232,85,127,0.14)' : 'rgba(47,94,70,0.12)' }]}>
                 <Text style={{ color: waiting ? nw.color.ember : nw.color.sage, fontFamily: nw.font.bodyMed, fontSize: 11 }}>
                   {c.chip}
                 </Text>

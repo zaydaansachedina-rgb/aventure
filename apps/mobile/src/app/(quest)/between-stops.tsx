@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader, Button, Txt } from '@/components/ui';
-import { Fonts, palette, radius, Spacing } from '@/constants/theme';
+import { Fonts, lightPalette, radius, Spacing } from '@/constants/theme';
 
 /**
  * Between stops — the only screen used *outdoors*, on someone's shared phone,
@@ -61,23 +61,23 @@ export default function BetweenStops() {
       <AppHeader wordmark={false} title="On the move" back />
 
       <View style={styles.body}>
-        <Txt variant="label" color={palette.primary} style={{ textAlign: 'center' }}>
+        <Txt variant="label" color={lightPalette.textMuted} style={{ textAlign: 'center' }}>
           Next stop
         </Txt>
         <Txt style={styles.dest}>{DEST.name}</Txt>
-        <Txt variant="body" color={palette.muted} style={{ textAlign: 'center', marginTop: 6 }}>
+        <Txt variant="body" color={lightPalette.textMuted} style={{ textAlign: 'center', marginTop: 6 }}>
           {DEST.address}
         </Txt>
 
         {/* big, glanceable countdown */}
         <View style={styles.timerBlock}>
-          <Txt variant="label" color={palette.muted} style={{ textAlign: 'center' }}>
+          <Txt variant="label" color={lightPalette.textMuted} style={{ textAlign: 'center' }}>
             {arrived ? 'You should be there' : 'Arrive in'}
           </Txt>
           <Txt style={styles.timer}>{arrived ? 'Arrived' : fmt(remaining)}</Txt>
           <View style={styles.distRow}>
-            <Feather name="map-pin" size={16} color={palette.secondary} style={{ marginRight: 6 }} />
-            <Txt variant="body" color={palette.ink}>
+            <Feather name="map-pin" size={16} color={lightPalette.textPrimary} style={{ marginRight: 6 }} />
+            <Txt variant="body" color={lightPalette.textPrimary}>
               {DEST.distance}
             </Txt>
           </View>
@@ -92,8 +92,8 @@ export default function BetweenStops() {
           onPress={() => openMaps('google')}
         />
         <Pressable onPress={() => openMaps('apple')} style={styles.appleLink}>
-          <Feather name="map" size={16} color={palette.secondary} style={{ marginRight: 8 }} />
-          <Txt variant="button" color={palette.secondary}>
+          <Feather name="map" size={16} color={lightPalette.textPrimary} style={{ marginRight: 8 }} />
+          <Txt variant="button" color={lightPalette.textPrimary}>
             Open in Apple Maps
           </Txt>
         </Pressable>
@@ -111,7 +111,7 @@ export default function BetweenStops() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: palette.bg },
+  root: { flex: 1, backgroundColor: lightPalette.background },
   body: {
     flex: 1,
     alignItems: 'center',
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.displayBold,
     fontSize: 40,
     lineHeight: 46,
-    color: palette.ink,
+    color: lightPalette.textPrimary,
     textAlign: 'center',
     marginTop: 14,
   },
@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.displayBold,
     fontSize: 76,
     lineHeight: 84,
-    color: palette.primary,
+    color: lightPalette.textMuted,
     textAlign: 'center',
     marginTop: 8,
   },
@@ -142,9 +142,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 14,
-    backgroundColor: palette.card,
+    backgroundColor: lightPalette.surface,
     borderWidth: 0.5,
-    borderColor: palette.divider,
+    borderColor: lightPalette.border,
     borderRadius: radius.pill,
     paddingHorizontal: 16,
     paddingVertical: 10,

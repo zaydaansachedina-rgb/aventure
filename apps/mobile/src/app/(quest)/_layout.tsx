@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-import { palette } from '@/constants/theme';
+import { lightPalette } from '@/constants/theme';
 
 /**
  * Live-quest flow group. This group is presented as a modal by the root stack
@@ -14,7 +14,7 @@ export default function QuestLayout() {
       screenOptions={{
         headerShown: false,
         gestureEnabled: false,
-        contentStyle: { backgroundColor: palette.bg },
+        contentStyle: { backgroundColor: lightPalette.background },
         animation: 'slide_from_right',
       }}
     />

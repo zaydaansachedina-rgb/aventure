@@ -17,8 +17,8 @@ export const nw = {
     ember: '#E8965A', // firelight amber — primary accent
     emberDeep: '#C9763F', // deeper ember (gradients, pressed)
     emberInk: '#23150C', // dark text that sits ON ember (AA-safe)
-    glow: 'rgba(232,150,90,0.18)', // ambient warm halo
-    glowSoft: 'rgba(232,150,90,0.08)',
+    glow: 'rgba(232,85,127,0.18)', // ambient warm halo
+    glowSoft: 'rgba(232,85,127,0.08)',
     cream: '#EDE6D6', // primary text — warm cream
     creamDim: 'rgba(237,230,214,0.66)', // secondary text
     sage: '#9FB39A', // muted sage — tertiary labels / hints

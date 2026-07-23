@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PrimaryButton, Txt } from '@/components/ui';
-import { Fonts, palette, Spacing } from '@/constants/theme';
+import { Fonts, lightPalette, Spacing } from '@/constants/theme';
 
 /**
  * Welcome slideshow — a single self-contained pager (NOT four routes). Four
@@ -63,7 +63,7 @@ function Dot({ active }: { active: boolean }) {
         height: 6,
         borderRadius: 3,
         marginHorizontal: 4,
-        backgroundColor: active ? palette.white : 'rgba(255,255,255,0.35)',
+        backgroundColor: active ? '#FFFFFF' : 'rgba(255,255,255,0.35)',
       }}
     />
   );
@@ -128,7 +128,7 @@ export function WelcomePanel(_props?: { index?: number }) {
   const isLast = i === TOTAL - 1;
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }} {...pan.panHandlers}>
+    <View style={{ flex: 1, backgroundColor: lightPalette.background }} {...pan.panHandlers}>
       {/* Slideshow panels are still dark cinematic gradients → keep light status glyphs. */}
       <StatusBar style="light" />
 
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.displayBold,
     fontSize: 34,
     lineHeight: 40,
-    color: palette.white,
+    color: '#FFFFFF',
     textAlign: 'center',
   },
   body: {

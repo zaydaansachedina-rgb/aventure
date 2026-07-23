@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppHeader, Button, Screen, SectionLabel, Txt } from '@/components/ui';
-import { palette, radius } from '@/constants/theme';
+import { lightPalette, radius } from '@/constants/theme';
 
 /**
  * Follow-up questions only trigger for certain quest types (e.g. a dinner needs
@@ -44,15 +44,15 @@ function Chip({
       onPress={onPress}
       style={{
         borderWidth: active ? 2 : 1,
-        borderColor: active ? palette.primary : palette.divider,
-        backgroundColor: active ? palette.primary : palette.card,
+        borderColor: active ? lightPalette.primary : lightPalette.border,
+        backgroundColor: active ? lightPalette.primary : lightPalette.surface,
         borderRadius: radius.pill,
         paddingHorizontal: 16,
         paddingVertical: 9,
         marginRight: 8,
         marginBottom: 10,
       }}>
-      <Txt variant="secondary" color={active ? palette.ink : palette.muted}>
+      <Txt variant="secondary" color={active ? lightPalette.onAccent : lightPalette.textMuted}>
         {label}
       </Txt>
     </Pressable>
@@ -70,8 +70,8 @@ export default function FollowUpQuestions() {
       <View style={{ padding: 24 }}>
         <Txt variant="section">Just for you.</Txt>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, marginBottom: 24 }}>
-          <Feather name="lock" size={13} color={palette.muted} />
-          <Txt variant="secondary" color={palette.muted} style={{ marginLeft: 6, flex: 1 }}>
+          <Feather name="lock" size={13} color={lightPalette.textMuted} />
+          <Txt variant="secondary" color={lightPalette.textMuted} style={{ marginLeft: 6, flex: 1 }}>
             Private to you. The crew never sees this. It only helps us book the right thing.
           </Txt>
         </View>

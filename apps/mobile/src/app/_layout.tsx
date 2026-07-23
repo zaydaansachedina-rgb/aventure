@@ -8,7 +8,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { palette } from '@/constants/theme';
+import { lightPalette } from '@/constants/theme';
 import { ChatProvider } from '@/data/chatStore';
 import { JoinRequestsProvider } from '@/data/joinRequests';
 import { SettingsProvider } from '@/data/settings';
@@ -45,7 +45,7 @@ export default function RootLayout() {
             <Stack
               screenOptions={{
                 headerShown: false,
-                contentStyle: { backgroundColor: palette.bg },
+                contentStyle: { backgroundColor: lightPalette.background },
                 animation: 'slide_from_right',
               }}>
               {/* Hub: the 4-tab group. Tab bar lives in (tabs)/_layout.tsx. */}

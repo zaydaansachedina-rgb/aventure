@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
   },
   labelTxt: { fontFamily: nw.font.serifMid, fontSize: 16, color: nw.color.cream },
   use: {
-    backgroundColor: 'rgba(232,150,90,0.16)',
+    backgroundColor: 'rgba(232,85,127,0.16)',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: nw.color.ember,
     paddingHorizontal: 14,

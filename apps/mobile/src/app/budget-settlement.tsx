@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { AppHeader, Button, Card, Screen, SectionLabel, Txt } from '@/components/ui';
-import { Fonts, palette, radius } from '@/constants/theme';
+import { Fonts, lightPalette, radius } from '@/constants/theme';
 
 // Service fee matches the live-quest budget screen (see (quest)/budget.tsx).
 // Everything below reconciles: escrow = spend + fee + refund.
@@ -37,25 +37,25 @@ export default function BudgetSettlement() {
       <AppHeader wordmark={false} title="Settlement" back />
       <View style={{ padding: 24 }}>
         <Txt variant="section">All settled</Txt>
-        <Txt variant="secondary" color={palette.muted} style={{ marginTop: 6 }}>
+        <Txt variant="secondary" color={lightPalette.textMuted} style={{ marginTop: 6 }}>
           {QUEST.name} · {QUEST.date}
         </Txt>
 
         {/* Refund hero */}
         <Card style={styles.hero}>
-          <Txt variant="label" color={palette.success} style={{ marginBottom: 8 }}>
+          <Txt variant="label" color={lightPalette.success} style={{ marginBottom: 8 }}>
             Coming back to you
           </Txt>
           <Txt style={styles.heroAmount}>{money(REFUND)}</Txt>
           <View style={styles.heroNote}>
-            <Feather name="credit-card" size={14} color={palette.muted} />
-            <Txt variant="secondary" color={palette.muted} style={{ marginLeft: 8 }}>
+            <Feather name="credit-card" size={14} color={lightPalette.textMuted} />
+            <Txt variant="secondary" color={lightPalette.textMuted} style={{ marginLeft: 8 }}>
               Refunded to Visa ·· 4242
             </Txt>
           </View>
           <View style={styles.timing}>
-            <Feather name="clock" size={13} color={palette.success} />
-            <Txt variant="caption" color={palette.success} style={{ marginLeft: 6 }}>
+            <Feather name="clock" size={13} color={lightPalette.success} />
+            <Txt variant="caption" color={lightPalette.success} style={{ marginLeft: 6 }}>
               Lands in 2–5 business days via Stripe
             </Txt>
           </View>
@@ -89,8 +89,8 @@ export default function BudgetSettlement() {
 
         {/* Reassurance */}
         <View style={styles.assure}>
-          <Feather name="check-circle" size={16} color={palette.success} />
-          <Txt variant="secondary" color={palette.muted} style={{ flex: 1, marginLeft: 10 }}>
+          <Feather name="check-circle" size={16} color={lightPalette.success} />
+          <Txt variant="secondary" color={lightPalette.textMuted} style={{ flex: 1, marginLeft: 10 }}>
             Aventure pays every venue directly. You never settle up with your crew. Unspent
             budget always comes straight back to the card you paid with.
           </Txt>
@@ -125,25 +125,25 @@ function Row({
     <View style={[styles.row, divider && styles.rowDivider]}>
       {icon && (
         <View style={styles.rowIcon}>
-          <Feather name={icon} size={15} color={palette.secondary} />
+          <Feather name={icon} size={15} color={lightPalette.textMuted} />
         </View>
       )}
       <View style={{ flex: 1, paddingLeft: indent && !icon ? 12 : 0 }}>
         <Txt
           variant={strong ? 'crew' : 'body'}
-          color={palette.ink}
+          color={lightPalette.textPrimary}
           style={{ fontSize: strong ? 16 : 15 }}>
           {label}
         </Txt>
         {sub && (
-          <Txt variant="caption" color={palette.muted} style={{ marginTop: 2 }}>
+          <Txt variant="caption" color={lightPalette.textMuted} style={{ marginTop: 2 }}>
             {sub}
           </Txt>
         )}
       </View>
       <Txt
         variant={strong ? 'crew' : 'body'}
-        color={accent ? palette.success : palette.ink}
+        color={accent ? lightPalette.success : lightPalette.textPrimary}
         style={{ fontSize: strong ? 16 : 15 }}>
         {amount}
       </Txt>
@@ -156,21 +156,21 @@ const styles = StyleSheet.create({
     marginTop: 22,
     alignItems: 'center',
     paddingVertical: 26,
-    borderColor: palette.success,
+    borderColor: lightPalette.success,
     borderWidth: 1,
   },
   heroAmount: {
     fontFamily: Fonts.displayBold,
     fontSize: 44,
     lineHeight: 50,
-    color: palette.ink,
+    color: lightPalette.textPrimary,
   },
   heroNote: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
   timing: {
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 14,
-    backgroundColor: palette.bg,
+    backgroundColor: lightPalette.background,
     borderRadius: radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -181,12 +181,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 15,
   },
-  rowDivider: { borderTopWidth: 0.5, borderTopColor: palette.divider },
+  rowDivider: { borderTopWidth: 0.5, borderTopColor: lightPalette.border },
   rowIcon: {
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: palette.bg,
+    backgroundColor: lightPalette.background,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,

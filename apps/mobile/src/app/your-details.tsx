@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Txt } from '@/components/ui';
-import { Fonts, palette, radius, Spacing } from '@/constants/theme';
+import { Fonts, lightPalette, radius, Spacing } from '@/constants/theme';
 
 /**
  * Your details — first name + age, nothing else. No last name, no username
@@ -36,7 +36,7 @@ export default function Screen() {
 
       <View style={styles.topBar}>
         <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Feather name="chevron-left" size={26} color={palette.ink} />
+          <Feather name="chevron-left" size={26} color={lightPalette.textPrimary} />
         </Pressable>
       </View>
 
@@ -49,19 +49,19 @@ export default function Screen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scroll}>
           <Txt style={styles.title}>A couple of basics</Txt>
-          <Txt variant="body" color={palette.muted} style={styles.subtitle}>
+          <Txt variant="body" color={lightPalette.textMuted} style={styles.subtitle}>
             Just your first name and age, nothing else.
           </Txt>
 
           <View style={styles.field}>
-            <Txt variant="label" color={palette.muted}>
+            <Txt variant="label" color={lightPalette.textMuted}>
               First name
             </Txt>
             <TextInput
               value={firstName}
               onChangeText={setFirstName}
               placeholder="Alex"
-              placeholderTextColor={palette.muted}
+              placeholderTextColor={lightPalette.textMuted}
               autoCapitalize="words"
               autoCorrect={false}
               returnKeyType="next"
@@ -70,14 +70,14 @@ export default function Screen() {
           </View>
 
           <View style={styles.field}>
-            <Txt variant="label" color={palette.muted}>
+            <Txt variant="label" color={lightPalette.textMuted}>
               Age
             </Txt>
             <TextInput
               value={age}
               onChangeText={(t) => setAge(t.replace(/[^0-9]/g, '').slice(0, 2))}
               placeholder="21"
-              placeholderTextColor={palette.muted}
+              placeholderTextColor={lightPalette.textMuted}
               keyboardType="number-pad"
               maxLength={2}
               style={styles.input}
@@ -98,27 +98,27 @@ export default function Screen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: palette.bg },
+  root: { flex: 1, backgroundColor: lightPalette.background },
   topBar: {
     height: 44,
     justifyContent: 'center',
     paddingHorizontal: Spacing.four,
   },
   scroll: { paddingHorizontal: Spacing.section, paddingTop: Spacing.four },
-  title: { fontFamily: Fonts.displayBold, fontSize: 30, lineHeight: 37, color: palette.ink },
+  title: { fontFamily: Fonts.displayBold, fontSize: 30, lineHeight: 37, color: lightPalette.textPrimary },
   subtitle: { marginTop: 10, marginBottom: Spacing.five },
   field: { marginBottom: Spacing.section },
   input: {
     marginTop: 8,
     height: 54,
     borderRadius: radius.input,
-    backgroundColor: palette.card,
+    backgroundColor: lightPalette.surface,
     borderWidth: 1,
-    borderColor: palette.divider,
+    borderColor: lightPalette.border,
     paddingHorizontal: 16,
     fontFamily: Fonts.body,
     fontSize: 17,
-    color: palette.ink,
+    color: lightPalette.textPrimary,
   },
   footer: { paddingHorizontal: Spacing.section },
 });

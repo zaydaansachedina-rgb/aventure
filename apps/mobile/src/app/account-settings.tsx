@@ -6,7 +6,7 @@ import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppHeader, Card, Screen, Txt } from '@/components/ui';
-import { palette } from '@/constants/theme';
+import { lightPalette } from '@/constants/theme';
 
 const SETTINGS: { icon: keyof typeof Feather.glyphMap; label: string; route: string }[] = [
   { icon: 'edit-2', label: 'Edit profile', route: '/edit-profile' },
@@ -27,11 +27,11 @@ export default function AccountSettings() {
               key={s.label}
               style={[styles.row, i > 0 && styles.divider]}
               onPress={() => router.push(s.route as never)}>
-              <Feather name={s.icon} size={18} color={palette.secondary} style={{ marginRight: 14 }} />
+              <Feather name={s.icon} size={18} color={lightPalette.textMuted} style={{ marginRight: 14 }} />
               <Txt variant="body" style={{ flex: 1, fontSize: 15 }}>
                 {s.label}
               </Txt>
-              <Feather name="chevron-right" size={18} color={palette.muted} />
+              <Feather name="chevron-right" size={18} color={lightPalette.textMuted} />
             </Pressable>
           ))}
         </Card>
@@ -42,5 +42,5 @@ export default function AccountSettings() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 16 },
-  divider: { borderTopWidth: 0.5, borderTopColor: palette.divider },
+  divider: { borderTopWidth: 0.5, borderTopColor: lightPalette.border },
 });

@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Txt } from '@/components/ui';
-import { Fonts, palette, radius, Spacing } from '@/constants/theme';
+import { Fonts, lightPalette, radius, Spacing } from '@/constants/theme';
 
 /**
  * FLAG — optional native dependency.
@@ -122,7 +122,7 @@ const QUESTIONS: SurveyQuestion[] = [
  * (warm linen → soft apricot). Never dark, never cold. Index-matched to QUESTIONS.
  */
 const WARM_BGS = [
-  '#FBF6EE',
+  lightPalette.background,
   '#FBF3E8',
   '#FAF0E2',
   '#FBEFDD',
@@ -183,11 +183,11 @@ function WhySheet({
         <View style={styles.sheetGrip} />
         <View style={styles.sheetHeaderRow}>
           <View style={styles.sheetIcon}>
-            <Feather name="help-circle" size={18} color={palette.secondary} />
+            <Feather name="help-circle" size={18} color={lightPalette.textMuted} />
           </View>
           <Txt variant="section">Why we’re asking</Txt>
         </View>
-        <Txt variant="body" color={palette.muted} style={{ marginTop: 12 }}>
+        <Txt variant="body" color={lightPalette.textMuted} style={{ marginTop: 12 }}>
           {text}
         </Txt>
         <Button label="Got it" variant="secondary" onPress={close} style={{ marginTop: 22 }} />
@@ -229,8 +229,8 @@ function QuestionCard({
       <Txt style={styles.prompt}>{question.prompt}</Txt>
 
       <Pressable onPress={onTellMore} hitSlop={10} style={styles.tellMore}>
-        <Feather name="help-circle" size={15} color={palette.secondary} />
-        <Txt variant="secondary" color={palette.secondary} style={styles.tellMoreLabel}>
+        <Feather name="help-circle" size={15} color={lightPalette.textMuted} />
+        <Txt variant="secondary" color={lightPalette.textMuted} style={styles.tellMoreLabel}>
           Tell me more
         </Txt>
       </Pressable>
@@ -250,11 +250,11 @@ function QuestionCard({
               ]}>
               <Txt
                 variant="crew"
-                color={palette.ink}
+                color={lightPalette.textPrimary}
                 style={{ flex: 1, fontFamily: isSelected ? Fonts.bodyBold : Fonts.bodyMedium }}>
                 {opt}
               </Txt>
-              {isSelected && <Feather name="check" size={20} color={palette.primary} />}
+              {isSelected && <Feather name="check" size={20} color={lightPalette.primary} />}
             </Pressable>
           );
         })}
@@ -342,7 +342,7 @@ export default function Screen() {
           onLayout={(e) => setTrackW(e.nativeEvent.layout.width)}>
           <Animated.View style={[styles.fill, { width: fillWidth }]} />
         </View>
-        <Txt variant="caption" color={palette.muted} style={styles.count}>
+        <Txt variant="caption" color={lightPalette.textMuted} style={styles.count}>
           {index + 1} / {TOTAL}
         </Txt>
       </View>
@@ -377,20 +377,20 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 4,
     borderRadius: 2,
-    backgroundColor: palette.divider,
+    backgroundColor: lightPalette.border,
     overflow: 'hidden',
   },
   fill: {
     height: 4,
     borderRadius: 2,
-    backgroundColor: palette.primary,
+    backgroundColor: lightPalette.primary,
   },
   count: { marginLeft: 12, minWidth: 38, textAlign: 'right' },
   prompt: {
     fontFamily: Fonts.displayBold,
     fontSize: 30,
     lineHeight: 38,
-    color: palette.ink,
+    color: lightPalette.textPrimary,
   },
   tellMore: {
     flexDirection: 'row',
@@ -400,9 +400,9 @@ const styles = StyleSheet.create({
   },
   tellMoreLabel: { marginLeft: 6, fontFamily: Fonts.bodyMedium },
   option: {
-    backgroundColor: palette.card,
+    backgroundColor: lightPalette.surface,
     borderWidth: 1,
-    borderColor: palette.divider,
+    borderColor: lightPalette.border,
     borderRadius: radius.card,
     paddingVertical: 20,
     paddingHorizontal: 18,
@@ -411,12 +411,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   optionPressed: {
-    backgroundColor: '#FCEFE6',
-    borderColor: palette.primary,
+    backgroundColor: 'rgba(232,85,127,0.10)',
+    borderColor: lightPalette.primary,
   },
   optionSelected: {
-    backgroundColor: '#FBE3D6', // soft terracotta tint — ink text stays AA-safe
-    borderColor: palette.primary,
+    backgroundColor: 'rgba(232,85,127,0.10)', // faint accent tint — textPrimary text stays AA-safe
+    borderColor: lightPalette.primary,
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
@@ -427,7 +427,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: palette.card,
+    backgroundColor: lightPalette.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: Spacing.section,
@@ -438,7 +438,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: palette.divider,
+    backgroundColor: lightPalette.border,
     marginBottom: Spacing.section,
   },
   sheetHeaderRow: { flexDirection: 'row', alignItems: 'center' },
@@ -446,7 +446,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: palette.divider,
+    backgroundColor: lightPalette.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,

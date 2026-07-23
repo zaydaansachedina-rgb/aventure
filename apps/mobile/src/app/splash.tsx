@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
 import { Animated, Dimensions, Easing, Text, View } from 'react-native';
-import { Fonts, palette } from '@/constants/theme';
+import { Fonts, lightPalette } from '@/constants/theme';
 
 /**
  * Splash — first frame on cold start. New choreography (no scale/fade):
@@ -65,7 +65,7 @@ export default function Splash() {
   }, [fallY, fallScale, circle, aOpacity, router]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <View style={{ flex: 1, backgroundColor: lightPalette.background }}>
       <StatusBar style="dark" />
 
       {/* Circular reveal — anchored bottom-center, scales 0→1. */}
@@ -98,7 +98,7 @@ export default function Splash() {
               fontFamily: Fonts.bodyBlack,
               fontSize: 120,
               lineHeight: 132,
-              color: palette.white,
+              color: '#FFFFFF',
             }}>
             A
           </Text>

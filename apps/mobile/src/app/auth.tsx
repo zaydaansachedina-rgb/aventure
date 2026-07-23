@@ -4,11 +4,11 @@ import { StatusBar } from 'expo-status-bar';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Txt } from '@/components/ui';
-import { Fonts, palette, radius, Spacing } from '@/constants/theme';
+import { Fonts, lightPalette, radius, Spacing } from '@/constants/theme';
 
 /**
  * Auth — the slideshow already sold them, so there's no explanation copy here.
- * Just the wordmark and three ways in. We stay inside the Golden Hour palette
+ * Just the wordmark and three ways in. We stay inside the Aventure palette
  * (white cards + ink text, brand glyph leading) rather than the platform-default
  * black Apple button, which would break the light-theme rule.
  */
@@ -25,7 +25,7 @@ function AuthButton({ provider, onPress }: { provider: Provider; onPress: () => 
       onPress={onPress}
       style={({ pressed }) => [styles.authBtn, pressed && { opacity: 0.85 }]}>
       <FontAwesome name={provider.glyph} size={20} color={provider.glyphColor} style={styles.glyph} />
-      <Txt variant="button" color={palette.ink} style={styles.authLabel}>
+      <Txt variant="button" color={lightPalette.textPrimary} style={styles.authLabel}>
         {provider.label}
       </Txt>
     </Pressable>
@@ -43,22 +43,22 @@ export default function Screen() {
 
       <View style={styles.brand}>
         <View style={styles.mark}>
-          <FontAwesome name="compass" size={30} color={palette.ink} />
+          <FontAwesome name="compass" size={30} color={lightPalette.onAccent} />
         </View>
         <Txt style={styles.wordmark}>aventure</Txt>
       </View>
 
       <View style={[styles.actions, { paddingBottom: insets.bottom + Spacing.section }]}>
         <AuthButton
-          provider={{ glyph: 'apple', glyphColor: palette.ink, label: 'Continue with Apple' }}
+          provider={{ glyph: 'apple', glyphColor: lightPalette.textPrimary, label: 'Continue with Apple' }}
           onPress={go}
         />
         <AuthButton
-          provider={{ glyph: 'google', glyphColor: palette.primary, label: 'Continue with Google' }}
+          provider={{ glyph: 'google', glyphColor: lightPalette.textPrimary, label: 'Continue with Google' }}
           onPress={go}
         />
         <AuthButton
-          provider={{ glyph: 'envelope-o', glyphColor: palette.secondary, label: 'Continue with email' }}
+          provider={{ glyph: 'envelope-o', glyphColor: lightPalette.textPrimary, label: 'Continue with email' }}
           onPress={go}
         />
       </View>
@@ -67,25 +67,25 @@ export default function Screen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: palette.bg },
+  root: { flex: 1, backgroundColor: lightPalette.background },
   brand: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   mark: {
     width: 76,
     height: 76,
     borderRadius: 38,
-    backgroundColor: palette.primary,
+    backgroundColor: lightPalette.primary,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 18,
   },
-  wordmark: { fontFamily: Fonts.display, fontSize: 34, color: palette.ink },
+  wordmark: { fontFamily: Fonts.display, fontSize: 34, color: lightPalette.textPrimary },
   actions: { paddingHorizontal: Spacing.section },
   authBtn: {
     height: 54,
     borderRadius: radius.button,
-    backgroundColor: palette.card,
+    backgroundColor: lightPalette.surface,
     borderWidth: 1,
-    borderColor: palette.divider,
+    borderColor: lightPalette.border,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

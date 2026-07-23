@@ -1,7 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { Alert, Share, StyleSheet, View } from 'react-native';
 import { AppHeader, Button, Screen, Txt } from '@/components/ui';
-import { Fonts, palette, radius } from '@/constants/theme';
+import { Fonts, lightPalette, radius } from '@/constants/theme';
 
 // Mock quest — in the real app this comes from the finished quest record.
 const QUEST = {
@@ -11,7 +11,7 @@ const QUEST = {
   rating: 5,
   // 3-photo collage. No real assets yet — warm avatar fills stand in for photos
   // so the card still reads as a postable collage (same trick as memories.tsx).
-  photos: [palette.avA, palette.avC, palette.avD] as const,
+  photos: [lightPalette.accent, lightPalette.textMuted, lightPalette.accent] as const,
 };
 
 const SHARE_MESSAGE =
@@ -40,7 +40,7 @@ export default function ShareableQuestCard() {
       <AppHeader wordmark={false} title="Share your quest" back />
       <View style={{ padding: 24 }}>
         <Txt variant="section">Your quest card</Txt>
-        <Txt variant="secondary" color={palette.muted} style={{ marginTop: 6, marginBottom: 22 }}>
+        <Txt variant="secondary" color={lightPalette.textMuted} style={{ marginTop: 6, marginBottom: 22 }}>
           Auto-made for the crew. Post it to your story, save it forever.
         </Txt>
 
@@ -56,7 +56,7 @@ export default function ShareableQuestCard() {
         />
         <Txt
           variant="caption"
-          color={palette.muted}
+          color={lightPalette.textMuted}
           style={{ textAlign: 'center', marginTop: 14 }}>
           Saves a square image, perfect for Instagram & TikTok.
         </Txt>
@@ -76,15 +76,15 @@ function QuestCard() {
       {/* Top band — label + date */}
       <View style={styles.topRow}>
         <View style={styles.brandTag}>
-          <Feather name="star" size={11} color={palette.ink} />
+          <Feather name="star" size={11} color={lightPalette.textPrimary} />
           <Txt
             variant="label"
-            color={palette.ink}
+            color={lightPalette.textPrimary}
             style={{ marginLeft: 6, marginBottom: 0 }}>
             Aventure Quest
           </Txt>
         </View>
-        <Txt variant="caption" color={palette.muted}>
+        <Txt variant="caption" color={lightPalette.textMuted}>
           {QUEST.date}
         </Txt>
       </View>
@@ -92,14 +92,14 @@ function QuestCard() {
       {/* Title + crew */}
       <Txt style={styles.title}>{QUEST.name}</Txt>
       <View style={styles.crewRow}>
-        <Feather name="users" size={13} color={palette.secondary} />
-        <Txt variant="secondary" color={palette.secondary} style={{ marginLeft: 6 }}>
+        <Feather name="users" size={13} color={lightPalette.textMuted} />
+        <Txt variant="secondary" color={lightPalette.textMuted} style={{ marginLeft: 6 }}>
           {QUEST.crew}
         </Txt>
         <View style={styles.dot} />
         <View style={{ flexDirection: 'row', gap: 2 }}>
           {Array.from({ length: QUEST.rating }).map((_, i) => (
-            <Feather key={i} name="star" size={12} color={palette.primary} />
+            <Feather key={i} name="star" size={12} color={lightPalette.textPrimary} />
           ))}
         </View>
       </View>
@@ -117,11 +117,11 @@ function QuestCard() {
       <View style={styles.footer}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <View style={styles.mark}>
-            <Feather name="star" size={12} color={palette.ink} />
+            <Feather name="star" size={12} color={lightPalette.onAccent} />
           </View>
           <Txt style={styles.wordmark}>aventure</Txt>
         </View>
-        <Txt variant="caption" color={palette.muted}>
+        <Txt variant="caption" color={lightPalette.textMuted}>
           aventure.world
         </Txt>
       </View>
@@ -133,24 +133,18 @@ function PhotoTile({ color, style }: { color: string; style?: object }) {
   return (
     <View style={[styles.tile, { backgroundColor: color }, style]}>
       {/* Faint watermark so empty fills still read as photos in the mock. */}
-      <Feather name="image" size={20} color={palette.white} style={{ opacity: 0.4 }} />
+      <Feather name="image" size={20} color={'#FFFFFF'} style={{ opacity: 0.4 }} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: palette.card,
+    backgroundColor: lightPalette.surface,
     borderRadius: 20,
     borderWidth: 0.5,
-    borderColor: palette.divider,
+    borderColor: lightPalette.border,
     padding: 18,
-    // soft warm lift so the card pops off the linen background
-    shadowColor: palette.primary,
-    shadowOpacity: 0.12,
-    shadowRadius: 22,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 4,
   },
   topRow: {
     flexDirection: 'row',
@@ -161,7 +155,7 @@ const styles = StyleSheet.create({
   brandTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: palette.bg,
+    backgroundColor: lightPalette.background,
     borderRadius: radius.pill,
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -170,7 +164,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.displayBold,
     fontSize: 26,
     lineHeight: 30,
-    color: palette.ink,
+    color: lightPalette.textPrimary,
   },
   crewRow: {
     flexDirection: 'row',
@@ -182,7 +176,7 @@ const styles = StyleSheet.create({
     width: 3,
     height: 3,
     borderRadius: 1.5,
-    backgroundColor: palette.muted,
+    backgroundColor: lightPalette.textMuted,
     marginHorizontal: 8,
   },
   collage: {
@@ -203,13 +197,13 @@ const styles = StyleSheet.create({
     marginTop: 16,
     paddingTop: 14,
     borderTopWidth: 0.5,
-    borderTopColor: palette.divider,
+    borderTopColor: lightPalette.border,
   },
   mark: {
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: palette.primary,
+    backgroundColor: lightPalette.primary,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 8,
@@ -217,6 +211,6 @@ const styles = StyleSheet.create({
   wordmark: {
     fontFamily: Fonts.display,
     fontSize: 18,
-    color: palette.ink,
+    color: lightPalette.textPrimary,
   },
 });

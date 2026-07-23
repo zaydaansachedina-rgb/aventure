@@ -1,13 +1,17 @@
 /**
- * Quest flow — live majority vote. Nature × Warm. Bars drift in "real time" via
- * useVoteSim; ties resolve to the cheaper option. Confirm → schedule step.
+ * Quest flow — live majority vote. DUSK MODE (docs/build-tasks.md Task 6): one of
+ * the four high-emotion screens. Bars drift in "real time" via useVoteSim; ties
+ * resolve to the cheaper option. Confirm → schedule step.
+ * Accent on this screen marks the leading option (fill, "Leading" pill, selected
+ * border) and the CTA. Non-leading options use muted/neutral fills — never
+ * success: winning the vote is not "paid/confirmed".
  */
-import { useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
-import { FlowHeader, WarmButton } from '@/components/warm';
-import { nw } from '@/theme/natureWarm';
+import { Button, Screen } from '@/components/ui';
+import { Fonts, duskPalette } from '@/constants/theme';
 import { useVoteSim, VOTE_OPTIONS } from './_questSim';
 
 export default function QuestVote() {
@@ -16,9 +20,18 @@ export default function QuestVote() {
   const { counts, leaderId, setUserVote, userVote, total } = useVoteSim('golf');
 
   return (
-    <View style={styles.root}>
-      <StatusBar style="dark" />
-      <FlowHeader title="Vote" onBack={() => router.back()} />
+    <Screen mode="dusk">
+      {/* Designated dusk-mode screen (docs/build-tasks.md): every crossing of
+          the light/dusk boundary uses this same cross-fade, both directions. */}
+      <Stack.Screen options={{ animation: 'fade', contentStyle: { backgroundColor: duskPalette.background } }} />
+      {/* header — back chevron + centered title (same layout as the light flow header) */}
+      <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
+        <Pressable onPress={() => router.back()} hitSlop={10} style={styles.headerSide}>
+          <Feather name="chevron-left" size={24} color={duskPalette.textPrimary} />
+        </Pressable>
+        <Text style={styles.headerTitle}>Vote</Text>
+        <View style={styles.headerSide} />
+      </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Text style={styles.h1}>Pick tonight&apos;s quest.</Text>
@@ -47,7 +60,8 @@ export default function QuestVote() {
                     <View
                       style={[
                         styles.fill,
-                        { width: `${total ? (count / total) * 100 : 0}%`, backgroundColor: leading ? nw.color.ember : nw.color.emberDeep },
+                        // leading = accent; everyone else muted/neutral (NOT success).
+                        { width: `${total ? (count / total) * 100 : 0}%`, backgroundColor: leading ? duskPalette.accent : duskPalette.textMuted },
                       ]}
                     />
                   </View>
@@ -64,37 +78,39 @@ export default function QuestVote() {
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 14 }]}>
-        <WarmButton label="Confirm vote" onPress={() => router.push('/quest-schedule')} />
+        <Button mode="dusk" height={54} label="Confirm vote" onPress={() => router.push('/quest-schedule')} />
       </View>
-    </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: nw.color.base },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 8 },
+  headerSide: { width: 24, alignItems: 'flex-start' },
+  headerTitle: { fontFamily: Fonts.bodyBold, fontSize: 15, color: duskPalette.textPrimary },
   content: { paddingHorizontal: 22, paddingBottom: 24 },
-  h1: { fontFamily: nw.font.serif, fontSize: 27, lineHeight: 32, color: nw.color.cream, marginTop: 8 },
-  sub: { fontFamily: nw.font.body, fontSize: 14, lineHeight: 20, color: nw.color.creamDim, marginTop: 10 },
+  h1: { fontFamily: Fonts.displayBold, fontSize: 27, lineHeight: 32, color: duskPalette.textPrimary, marginTop: 8 },
+  sub: { fontFamily: Fonts.body, fontSize: 14, lineHeight: 20, color: duskPalette.textMuted, marginTop: 10 },
 
   opt: {
-    backgroundColor: nw.color.surface,
+    backgroundColor: duskPalette.surfaceRaised,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: nw.color.line,
-    borderRadius: nw.radius.card,
+    borderColor: duskPalette.textMuted,
+    borderRadius: 8,
     padding: 18,
   },
-  optMine: { borderColor: nw.color.ember, borderWidth: 1.5 },
+  optMine: { borderColor: duskPalette.accent, borderWidth: 1.5 },
   optHead: { flexDirection: 'row', alignItems: 'center' },
-  optName: { flex: 1, fontFamily: nw.font.serifMid, fontSize: 17, color: nw.color.cream },
-  leadPill: { backgroundColor: 'rgba(232,150,90,0.16)', borderRadius: nw.radius.pill, paddingHorizontal: 9, height: 22, justifyContent: 'center', marginRight: 10 },
-  leadTxt: { fontFamily: nw.font.bodyBold, fontSize: 10.5, color: nw.color.ember },
-  price: { fontFamily: nw.font.bodyBold, fontSize: 15, color: nw.color.cream },
+  optName: { flex: 1, fontFamily: Fonts.display, fontSize: 17, color: duskPalette.textPrimary },
+  leadPill: { backgroundColor: 'rgba(232,85,127,0.16)', borderRadius: 100, paddingHorizontal: 9, height: 22, justifyContent: 'center', marginRight: 10 },
+  leadTxt: { fontFamily: Fonts.bodyBold, fontSize: 10.5, color: duskPalette.accent },
+  price: { fontFamily: Fonts.bodyBold, fontSize: 15, color: duskPalette.textPrimary },
 
   barRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14 },
-  track: { flex: 1, height: 6, borderRadius: nw.radius.pill, backgroundColor: nw.color.surfaceAlt, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: nw.radius.pill },
-  count: { fontFamily: nw.font.body, fontSize: 12, color: nw.color.sage, marginLeft: 10 },
+  track: { flex: 1, height: 6, borderRadius: 100, backgroundColor: duskPalette.background, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 100 },
+  count: { fontFamily: Fonts.body, fontSize: 12, color: duskPalette.textMuted, marginLeft: 10 },
 
-  footNote: { fontFamily: nw.font.body, fontSize: 12.5, color: nw.color.sage, marginTop: 18, textAlign: 'center' },
-  footer: { paddingHorizontal: 22, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: nw.color.line },
+  footNote: { fontFamily: Fonts.body, fontSize: 12.5, color: duskPalette.textMuted, marginTop: 18, textAlign: 'center' },
+  footer: { paddingHorizontal: 22, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: duskPalette.textMuted },
 });

@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipOn: { backgroundColor: nw.color.glow, borderColor: 'rgba(226,105,62,0.4)' },
+  chipOn: { backgroundColor: nw.color.glow, borderColor: 'rgba(232,85,127,0.4)' },
   chipTxt: { fontFamily: nw.font.bodyMed, fontSize: 13, color: nw.color.sage },
   chipTxtOn: { fontFamily: nw.font.bodyBold, color: nw.color.ember },
 

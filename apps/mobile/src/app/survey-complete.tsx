@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Txt } from '@/components/ui';
-import { Fonts, palette, Spacing } from '@/constants/theme';
+import { Fonts, lightPalette, Spacing } from '@/constants/theme';
 
 /**
  * Survey complete — the warm pay-off at the end of the question flow. Sits on the
@@ -39,12 +39,12 @@ export default function Screen() {
 
       <View style={styles.body}>
         <Animated.View style={[styles.badge, { opacity: pop, transform: [{ scale }] }]}>
-          <Feather name="check" size={48} color={palette.ink} />
+          <Feather name="check" size={48} color="#FFFFFF" />
         </Animated.View>
 
         <Animated.View style={{ opacity: fade, alignItems: 'center' }}>
           <Txt style={styles.title}>That’s your vibe, locked in</Txt>
-          <Txt variant="body" color={palette.muted} style={styles.subtitle}>
+          <Txt variant="body" color={lightPalette.textMuted} style={styles.subtitle}>
             We’ll use this to shape every quest. Now for the fun part. Find the
             people you’ll actually go out with.
           </Txt>
@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
     width: 104,
     height: 104,
     borderRadius: 52,
-    backgroundColor: palette.primary,
+    backgroundColor: lightPalette.success,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.five,
@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.displayBold,
     fontSize: 30,
     lineHeight: 37,
-    color: palette.ink,
+    color: lightPalette.textPrimary,
     textAlign: 'center',
   },
   subtitle: { textAlign: 'center', marginTop: 14, maxWidth: 320 },

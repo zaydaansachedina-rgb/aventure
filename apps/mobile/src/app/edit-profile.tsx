@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppHeader, InputField, PrimaryButton, Screen, Txt } from '@/components/ui';
-import { palette } from '@/constants/theme';
+import { lightPalette } from '@/constants/theme';
 import { useSettings } from '@/data/settings';
 
 export default function EditProfile() {
@@ -32,9 +32,9 @@ export default function EditProfile() {
           {/* avatar placeholder */}
           <View style={styles.avatarWrap}>
             <View style={styles.avatar}>
-              <Txt variant="display" color={palette.ink} style={{ fontSize: 34 }}>{initial}</Txt>
+              <Txt variant="display" color={lightPalette.textPrimary} style={{ fontSize: 34 }}>{initial}</Txt>
             </View>
-            <Txt variant="caption" color={palette.muted} style={{ marginTop: 10 }}>
+            <Txt variant="caption" color={lightPalette.textMuted} style={{ marginTop: 10 }}>
               Photo upload coming soon
             </Txt>
           </View>
@@ -59,7 +59,7 @@ export default function EditProfile() {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <View style={{ marginTop: 20 }}>
-      <Txt variant="label" color={palette.muted} style={{ marginBottom: 8 }}>{label}</Txt>
+      <Txt variant="label" color={lightPalette.textMuted} style={{ marginBottom: 8 }}>{label}</Txt>
       {children}
     </View>
   );
@@ -71,9 +71,9 @@ const styles = StyleSheet.create({
     width: 92,
     height: 92,
     borderRadius: 46,
-    backgroundColor: palette.card,
+    backgroundColor: lightPalette.surface,
     borderWidth: 1.5,
-    borderColor: 'rgba(226,105,62,0.45)',
+    borderColor: 'rgba(232,85,127,0.45)',
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -45,7 +45,7 @@ export default function HomeIdle() {
         {/* invitation hero */}
         <View style={styles.hero}>
           <LinearGradient
-            colors={['#FFFFFF', '#FCEEE2', nw.color.base]}
+            colors={['#FFFFFF', nw.color.line, nw.color.base]}
             start={{ x: 0.1, y: 0 }}
             end={{ x: 0.9, y: 1 }}
             style={StyleSheet.absoluteFill}
@@ -104,13 +104,9 @@ const styles = StyleSheet.create({
     marginTop: 14,
     borderRadius: nw.radius.card,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(232,150,90,0.25)',
+    borderColor: 'rgba(232,85,127,0.25)',
     padding: 22,
     overflow: 'hidden',
-    shadowColor: nw.color.ember,
-    shadowOpacity: 0.16,
-    shadowRadius: 22,
-    shadowOffset: { width: 0, height: 10 },
   },
   sparkRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
   sparkDot: {

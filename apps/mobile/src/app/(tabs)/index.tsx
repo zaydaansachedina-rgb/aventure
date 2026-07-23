@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
     padding: 3,
   },
   segBtn: { paddingHorizontal: 16, height: 30, borderRadius: nw.radius.pill, alignItems: 'center', justifyContent: 'center' },
-  segBtnOn: { backgroundColor: 'rgba(232,150,90,0.16)' },
+  segBtnOn: { backgroundColor: 'rgba(232,85,127,0.16)' },
   segTxt: { fontFamily: nw.font.bodyMed, fontSize: 12.5, color: nw.color.sage },
   segTxtOn: { fontFamily: nw.font.bodyBold, color: nw.color.ember },
 

@@ -108,7 +108,7 @@ function PulseAvatar({ initials, delay }: { initials: string; delay: number }) {
         opacity,
         transform: [{ scale }],
         borderRadius: (size + 8) / 2,
-        backgroundColor: 'rgba(232,150,90,0.14)',
+        backgroundColor: 'rgba(232,85,127,0.14)',
         padding: 3,
       }}>
       <View
@@ -118,7 +118,7 @@ function PulseAvatar({ initials, delay }: { initials: string; delay: number }) {
           borderRadius: size / 2,
           backgroundColor: nw.color.surfaceAlt,
           borderWidth: 1,
-          borderColor: 'rgba(232,150,90,0.4)',
+          borderColor: 'rgba(232,85,127,0.4)',
           alignItems: 'center',
           justifyContent: 'center',
         }}>

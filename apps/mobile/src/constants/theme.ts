@@ -1,34 +1,52 @@
 /**
- * Aventure — "Golden Hour" design tokens (LIGHT). Matches the locked design system
- * in design/tokens/tokens.css + design/DESIGN-SYSTEM.md. Warm linen canvas,
- * terracotta primary, jade secondary. Runtime source of truth for the mobile app.
+ * Aventure — design tokens. Two color modes share ONE accent (#E8577F):
+ *   - light: refreshed warm-neutral palette. Default; used by ~35 of 42 screens.
+ *   - dusk:  deep plum/burnt-umber. Only the 4 high-emotion quest screens
+ *     (quest-reveal, waiting-room, waiting-room-timeout, quest-vote).
+ * Hex values are locked and WCAG-verified in docs/build-tasks.md (Design Tokens).
+ * Fonts are unchanged: Fraunces display, Satoshi body/UI.
+ * Runtime source of truth for the mobile app. theme/natureWarm.ts (`nw`) mirrors
+ * lightPalette for the screens that read tokens from there.
  */
 import '@/global.css';
 import { Platform } from 'react-native';
 
-/** Core palette — "Golden Hour" (light, WCAG AA). Warm linen canvas, white cards,
- *  terracotta CTAs (ink text — never white), jade nav. Every screen reads these
- *  semantic tokens, so the whole app re-skins from here. Mirrors theme/natureWarm.ts. */
-export const palette = {
-  bg: '#FBF6EE', // warm linen — app background (never pure white/grey)
-  bgElevated: '#FFFFFF', // raised sections / sheets over bg
-  card: '#FFFFFF', // cards / surfaces / input fill
-  primary: '#E2693E', // terracotta — brand accent, CTAs, active states
-  onPrimary: '#2A2521', // ink text on terracotta (NEVER white — fails AA)
-  secondary: '#138A6B', // jade — nav / headers / secondary accent
-  success: '#3D8060', // confirmed / paid / positive
-  ink: '#2A2521', // primary text (and CTA button text)
-  muted: '#7A6E68', // secondary labels / metadata
-  placeholder: '#A79E96', // input placeholder text
-  divider: '#ECE4D8', // borders / separators (decorative)
-  white: '#FFFFFF',
-  // supporting avatar fills (read well on light)
-  avA: '#E2693E',
-  avB: '#138A6B',
-  avC: '#C9A24B',
-  avD: '#3D8060',
-  avGrey: '#D8CFC2',
+/** Light mode (default). Contrast pairings verified in docs/build-tasks.md.
+ *  USAGE RULE: in light mode `accent` must always appear as a FILLED surface
+ *  (button, pill, badge, status ring) with `onAccent` on top — never as small
+ *  bare-colored text (~3:1 on background fails AA). Bare accent is allowed only
+ *  for large display-scale text/icons (>=24px, 3:1 large-text threshold). */
+export const lightPalette = {
+  background: '#F3EFE7', // app canvas
+  surface: '#FFFFFF', // cards, raised panels, input fill
+  textPrimary: '#2A2521', // body text, headlines — 13.22:1 on background
+  textMuted: '#6B5F58', // secondary labels, timestamps — 5.38:1 on background, 6.17:1 on surface
+  accent: '#E8577F', // the one accent: primary CTA fill, live status, countdowns, reveal
+  primary: '#E8577F', // alias of accent (same hex, one accent across the app)
+  onAccent: '#2A0F16', // text/icons on an accent fill — 5.18:1
+  success: '#2F5E46', // confirmed/paid/positive — 6.52:1 as text on background; 7.47:1 white-on-fill
+  danger: '#B8483A', // errors, destructive, unpaid/failure — 4.55:1 on background, 5.22:1 on surface
+  border: '#E4DCCE', // hairline strokes on inputs/unselected cards (decorative)
 } as const;
+
+/** Dusk mode — reserved for quest-reveal, waiting-room, waiting-room-timeout,
+ *  quest-vote. Same accent hex as light mode. No `border` token by design:
+ *  depth comes from the background -> surfaceRaised tonal step.
+ *  USAGE RULE: in dusk mode accent passes as bare text on background (5.14:1),
+ *  so it may be used as a fill AND as bare text/icon color. */
+export const duskPalette = {
+  background: '#21151B', // app canvas — deep plum/burnt-umber, not near-black
+  surfaceRaised: '#2B1A22', // cards, panels, tonal blocks
+  textPrimary: '#F0E6DA', // warm off-white, never pure white — 14.34:1 on background
+  textMuted: '#9C8C7B', // secondary labels, timestamps — 5.43:1 on background
+  accent: '#E8577F', // the one accent — 5.14:1 on background
+  primary: '#E8577F', // alias of accent
+  onAccent: '#2A0F16', // text/icons on an accent fill — 5.18:1
+  success: '#8FBB9C', // confirmed/paid/positive — 8.21:1 on background; 8.28:1 dark-ink-on-fill
+  danger: '#CE7A5E', // errors, destructive/timeout — 5.53:1 on background
+} as const;
+
+export type PaletteMode = 'light' | 'dusk';
 
 /**
  * Body/UI face is Satoshi (Fontshare). Its .ttf files are NOT in the repo —
@@ -55,10 +73,13 @@ export const Fonts = {
   bodyBlack: SATOSHI_AVAILABLE ? 'Satoshi-Black' : systemBody,
 } as const;
 
+/** Shared across both modes: 8px is the default for cards/buttons/inputs;
+ *  100px (fully rounded) is reserved for true pills: status chips, avatar
+ *  rings, the tab-bar segmented control. Not interchangeable. */
 export const radius = {
-  button: 14,
-  card: 16,
-  input: 12,
+  button: 8,
+  card: 8,
+  input: 8,
   pill: 100,
 } as const;
 
@@ -95,18 +116,18 @@ export const type = {
 /* ---- legacy keys kept so the template's themed-* components still compile ---- */
 export const Colors = {
   light: {
-    text: palette.ink,
-    background: palette.bg,
-    backgroundElement: palette.card,
-    backgroundSelected: palette.divider,
-    textSecondary: palette.muted,
+    text: lightPalette.textPrimary,
+    background: lightPalette.background,
+    backgroundElement: lightPalette.surface,
+    backgroundSelected: lightPalette.border,
+    textSecondary: lightPalette.textMuted,
   },
   dark: {
-    text: palette.ink,
-    background: palette.bg,
-    backgroundElement: palette.card,
-    backgroundSelected: palette.divider,
-    textSecondary: palette.muted,
+    text: lightPalette.textPrimary,
+    background: lightPalette.background,
+    backgroundElement: lightPalette.surface,
+    backgroundSelected: lightPalette.border,
+    textSecondary: lightPalette.textMuted,
   },
 } as const;
 
