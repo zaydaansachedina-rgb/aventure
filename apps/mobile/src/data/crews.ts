@@ -1,9 +1,93 @@
 /**
  * Crew model + demo data. Crew names line up with the quest crews in quests.ts
  * so byCrew(name) links a crew to its quests. Local demo data only for now.
- * TODO: replace with Supabase queries (`crews`, `crew_members`, `messages`).
+ * TODO: replace `crews` and `messages` with Supabase queries — `crew_members`
+ * is done (see fetchCrewMembers below), the other two are still local mock.
  */
+import type { CrewMember, Profile } from "../../../../packages/shared/src/types";
+import { supabase } from "@/lib/supabase";
+
+// UI-view-model shape (initials, "you") — not a duplicate of the shared
+// CrewMember/Profile schema types, which have no such concept. crew.members
+// below stays this shape for the two mock-only consumers (crew-profile.tsx's
+// avatar cluster, the crews tab list); fetchCrewMembers() below returns the
+// real, shared-typed shape for the one screen that's actually wired.
 export type CrewMemberInfo = { initials: string; name: string; you?: boolean; leader?: boolean };
+
+// What the crew-members screen actually needs per row: the membership fact
+// (role) plus the profile fields it displays. Built from the shared types
+// rather than redeclaring the same fields locally.
+export type CrewMemberWithProfile = Pick<CrewMember, "id" | "role" | "joinedAt"> & {
+  profile: Pick<Profile, "id" | "firstName" | "lastInitial" | "avatarUrl">;
+};
+
+// Raw shape of one row as Postgres/PostgREST actually returns it (snake_case,
+// the embedded relation named after the target table). Not the shared type —
+// this is the wire shape before mapping to it below.
+type CrewMemberJoinRow = {
+  id: string;
+  role: CrewMember["role"];
+  joined_at: string;
+  profiles: {
+    id: string;
+    first_name: string | null;
+    last_initial: string | null;
+    avatar_url: string | null;
+  };
+};
+
+// Only one of the three mock CREWS below (the one deliberately repurposed to
+// point at the real seeded "Weekend Warriors" crew_id) has a real backing row.
+// The other two still carry the pre-existing slug-style mock ids
+// ('frosh-forever', 'sunday-run'). crew_members.crew_id is a uuid column, so
+// querying it with a non-UUID string doesn't return zero rows — it throws a
+// Postgres 22P02 cast error. Callers MUST check this before calling
+// fetchCrewMembers, or a raw DB error surfaces straight into the UI for two
+// of the three crews (caught in review before this shipped).
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function hasRealBackingData(crewId: string): boolean {
+  return UUID_RE.test(crewId);
+}
+
+// The one real query this migration wires up: every member of a crew, joined
+// to their profile for name/avatar. profiles!inner (not the default embed) is
+// deliberate — crew_members.member_id is NOT NULL with ON DELETE CASCADE, so a
+// matching profile always exists; !inner asserts that instead of leaving a
+// defensive-but-wrong "profiles could be null" in the type.
+//
+// Runs under whatever session is currently signed in (or none — anon, until
+// the auth screens are wired). RLS decides what comes back: a real member of
+// this crew gets every row; anyone else gets an empty array, never an error
+// and never another crew's data. Verified directly against the live project
+// (fekzpwzyheonjvzlhdoz) as both a real member and a real non-member before
+// this shipped — see the migration profiles_crewmate_select for why the
+// profiles half of this join needed its own RLS policy to not silently
+// return blank names for everyone but the caller.
+//
+// Callers should guard with hasRealBackingData(crewId) first — this function
+// doesn't check it itself, since a caller passing a non-UUID id here is a
+// programmer error worth surfacing, not something to quietly swallow.
+export async function fetchCrewMembers(crewId: string): Promise<CrewMemberWithProfile[]> {
+  const { data, error } = await supabase
+    .from("crew_members")
+    .select("id, role, joined_at, profiles!inner ( id, first_name, last_initial, avatar_url )")
+    .eq("crew_id", crewId)
+    .returns<CrewMemberJoinRow[]>();
+
+  if (error) throw error;
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    role: row.role,
+    joinedAt: row.joined_at,
+    profile: {
+      id: row.profiles.id,
+      firstName: row.profiles.first_name,
+      lastInitial: row.profiles.last_initial,
+      avatarUrl: row.profiles.avatar_url,
+    },
+  }));
+}
 
 export type ChatMsg = {
   id: string;
@@ -29,7 +113,14 @@ export type Crew = {
 
 export const CREWS: Crew[] = [
   {
-    id: 'usual-suspects',
+    // Real crew_id from supabase/seed.sql ("Weekend Warriors": Marcus/Maya/Theo),
+    // deliberately — this is the one crew the members screen can actually
+    // fetch real rows for via fetchCrewMembers(). The name/blurb/history/chat
+    // below are still local mock (crews and messages aren't wired yet), so
+    // the chat log's Zaydaan/Kira/Jude and the real members list (Marcus,
+    // Maya, Theo) intentionally don't match right now — that mismatch is the
+    // accurate state of a partially-wired screen, not a bug to paper over.
+    id: '00000000-0000-0000-0000-0000000000e1',
     name: 'The Usual Suspects',
     formed: 'formed Jan 2025',
     memberCount: 6,

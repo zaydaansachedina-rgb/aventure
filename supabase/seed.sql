@@ -40,6 +40,14 @@ insert into public.profiles (id, first_name, last_initial, avatar_url) values
 insert into public.crews (id, name, leader_user_id) values
   ('00000000-0000-0000-0000-0000000000e1', 'Weekend Warriors', '00000000-0000-0000-0000-0000000000b1');
 
+-- Marcus (leader) is backfilled into crew_members automatically by the
+-- crew_members migration's own backfill INSERT — only Maya and Theo need
+-- seeding here explicitly.
+insert into public.crew_members (crew_id, member_id, role) values
+  ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000b2', 'member'),
+  ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000b3', 'member')
+on conflict (crew_id, member_id) do nothing;
+
 -- The crew's live quest-match request (the AI fans this out into offers).
 insert into public.crew_requests (id, crew_id, starts_at, party_size, status) values
   ('00000000-0000-0000-0000-0000000000f1',

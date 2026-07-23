@@ -4,26 +4,38 @@
  * full-bleed warm surface, back chevron top-left, back returns to whatever opened
  * it (Home, the Quests tab, or a Crew page).
  *
- * Three tabs under a jade segmented control:
+ * Three tabs under a segmented control:
  *   Now        — leads with the MEETUP / STARTING POINT block + Navigate, then
  *                what to do, reservation, and step-by-step.
  *   Full quest — the run of stops.
  *   Crew chat  — the shared crew-chat surface (same thread as the Crews-tab chat).
+ *
+ * Mode decision (docs/build-tasks.md, Task 4): this screen is deliberately
+ * LIGHT mode, even though it is reached right after the (dusk) reveal. It is
+ * the quest's practical home base — logistics, chat, directions — i.e.
+ * ordinary navigation, not one of the four high-emotion dusk moments (reveal,
+ * waiting room, timeout, vote). Its entry transition is the same cross-fade
+ * used at every light/dusk boundary; because the option is static it also
+ * fades when entered from light screens (Home / Quests / Crew), which is
+ * accepted — this screen is conceptually the reveal's continuation.
  */
 import { Feather } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CrewChatPanel } from '@/components/CrewChatPanel';
+import { CREWS } from '@/data/crews';
 import { nw } from '@/theme/natureWarm';
 
 const TABS = ['Now', 'Full quest', 'Crew chat'] as const;
 
 // The live quest belongs to "The Usual Suspects" — its crew chat is the same shared
-// thread the Crews tab shows for that crew, so messages stay in sync.
-const QUEST_CREW_ID = 'usual-suspects';
+// thread the Crews tab shows for that crew, so messages stay in sync. Read off
+// CREWS directly (not a duplicated literal) — chatStore seeds its threads
+// keyed by crew.id, so this has to track whatever that id actually is.
+const QUEST_CREW_ID = CREWS[0].id;
 
 type Stop = {
   name: string;
@@ -80,6 +92,9 @@ export default function QuestCommand() {
 
   return (
     <View style={styles.root}>
+      {/* Light screen (see mode decision above); cross-fade marks the
+          dusk → light boundary crossing from the reveal. */}
+      <Stack.Screen options={{ animation: 'fade' }} />
       <StatusBar style="dark" />
 
       {/* header — back chevron top-left, full-bleed warm surface behind */}
@@ -241,12 +256,8 @@ const styles = StyleSheet.create({
     backgroundColor: nw.color.surface,
     borderRadius: nw.radius.card,
     borderWidth: 1,
-    borderColor: 'rgba(226,105,62,0.30)',
+    borderColor: 'rgba(232,85,127,0.30)',
     padding: 18,
-    shadowColor: nw.color.ember,
-    shadowOpacity: 0.12,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
   },
   meetLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
   meetLabel: { fontFamily: nw.font.bodyBold, fontSize: 11, letterSpacing: 1.4, color: nw.color.ember },
@@ -281,7 +292,7 @@ const styles = StyleSheet.create({
     borderColor: nw.color.line,
     padding: 18,
   },
-  cardNow: { borderColor: 'rgba(226,105,62,0.35)', borderWidth: 1.5 },
+  cardNow: { borderColor: 'rgba(232,85,127,0.35)', borderWidth: 1.5 },
   bodyTxt: { fontFamily: nw.font.body, fontSize: 14.5, lineHeight: 23, color: nw.color.cream },
 
   reservationRow: { flexDirection: 'row', justifyContent: 'space-between' },

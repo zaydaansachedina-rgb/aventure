@@ -92,6 +92,51 @@ export interface CrewRequest {
 }
 
 // ============================================================================
+// Crew membership + personality (supabase/migrations/20260722100000_crew_members.sql,
+// 20260722100100_personality.sql)
+// ============================================================================
+
+// text with a CHECK constraint, not a native Postgres enum (same reasoning as
+// CrewRequest.status above), but the value set is fixed and already exhaustive.
+export type CrewMemberRole = "leader" | "member";
+
+// Join table for crew membership. crews.leaderUserId stays the singular
+// source of truth for "who leads this crew"; crew_members.role is kept in
+// sync with it by a DB trigger (sync_crew_leader_membership), not app code.
+export interface CrewMember {
+  id: ID;
+  crewId: ID;
+  memberId: ID; // -> Profile.id
+  role: CrewMemberRole;
+  joinedAt: ISODateString;
+}
+
+// Scored result of the personality test, one row per user. The matcher reads
+// this; personality_answers (below) is the raw trace it's derived from.
+export interface PersonalityProfile {
+  userId: ID; // primary key, -> Profile.id
+  socialEnergy: number; // smallint 0-100
+  spontaneity: number; // smallint 0-100
+  adventurousness: number; // smallint 0-100
+  budgetComfort: number; // smallint 0-100
+  pace: number; // smallint 0-100
+  socialOpenness: number; // smallint 0-100
+  version: number; // bumps on re-score
+  scoredAt: ISODateString; // refreshed on every UPDATE by a DB trigger
+}
+
+// One row per user per question. questionId is text: survey-question.tsx
+// identifies each question by a string slug ('evening', 'energy', ...), not
+// an integer id.
+export interface PersonalityAnswer {
+  id: ID;
+  userId: ID; // -> Profile.id
+  questionId: string;
+  selectedOption: string;
+  answeredAt: ISODateString;
+}
+
+// ============================================================================
 // Venues (supabase/migrations/20260626120100_venues.sql)
 // ============================================================================
 
