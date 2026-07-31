@@ -15,9 +15,12 @@
     "dev:api": "bun --filter @aventure/api dev",
     "build": "bun --filter '*' build",
     "typecheck": "bun --filter '*' typecheck",
-    "lint": "bun --filter '*' lint"
+    "lint": "bun --filter '*' lint",
+    "test:db": "node supabase/tests/auth-bootstrap.test.mjs"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.4",
+    "pg": "^8.22.0",
     "typescript": "^5.6.3"
   }
 }

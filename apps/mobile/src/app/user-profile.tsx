@@ -1,8 +1,10 @@
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppHeader, Card, Screen, SectionLabel, Txt } from '@/components/ui';
 import { Fonts, lightPalette, radius } from '@/constants/theme';
+import { useAuth } from '@/lib/auth/AuthProvider';
 
 const USER = { name: 'Zaydaan', age: 22, city: 'Toronto', initial: 'Z' };
 
@@ -12,7 +14,7 @@ const STATS = [
   ['48', 'Memories'],
 ] as const;
 
-// Personality survey answers (Phase 2) — surfaced read-only on the profile.
+// Personality survey answers (Phase 2), surfaced read-only on the profile.
 const SURVEY: { q: string; a: string }[] = [
   { q: 'Ideal Friday night', a: 'Out with the crew, somewhere new' },
   { q: 'Spending style', a: 'Save it up for the big nights' },
@@ -41,6 +43,23 @@ const SETTINGS: { icon: keyof typeof Feather.glyphMap; label: string }[] = [
 
 export default function UserProfile() {
   const router = useRouter();
+  const { signOut } = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
+
+  // signOut() ends the session and clears persisted storage (verified against
+  // auth-js: signOut -> _removeSession -> storage.removeItem on the hybrid
+  // adapter). Routing afterward is not done here: the SIGNED_OUT event drives
+  // AuthProvider's guard, which replaces to /auth. The pending guard keeps a
+  // second tap from firing a second concurrent signOut.
+  const onSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOut();
+    } finally {
+      setSigningOut(false);
+    }
+  };
   return (
     <Screen scroll contentStyle={{ paddingBottom: 40 }}>
       <AppHeader wordmark={false} title="Profile" back />
@@ -170,11 +189,12 @@ export default function UserProfile() {
         </Card>
 
         <Pressable
-          style={styles.signOut}
-          onPress={() => router.replace('/auth')}>
+          style={[styles.signOut, signingOut && { opacity: 0.45 }]}
+          disabled={signingOut}
+          onPress={onSignOut}>
           <Feather name="log-out" size={17} color={lightPalette.textPrimary} style={{ marginRight: 8 }} />
           <Txt variant="button" color={lightPalette.textPrimary}>
-            Sign out
+            {signingOut ? 'Signing out...' : 'Sign out'}
           </Txt>
         </Pressable>
       </View>

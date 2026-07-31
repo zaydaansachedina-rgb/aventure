@@ -3,7 +3,7 @@
 //
 // These types mirror the SQL in supabase/migrations/2026*.sql (venues,
 // offerings, availability, bookings, payouts, response windows). Keep them in
-// sync with those migrations — the SQL is the source of truth.
+// sync with those migrations: the SQL is the source of truth.
 
 export type ID = string;
 export type ISODateString = string;
@@ -70,6 +70,9 @@ export interface Profile {
   firstName: string | null;
   lastInitial: string | null;
   avatarUrl: string | null;
+  // YYYY-MM-DD (Postgres date). Null until the details screen is completed;
+  // the app treats null as onboarding incomplete (16+ age gate not yet applied).
+  dateOfBirth: ISODateString | null;
   createdAt: ISODateString;
 }
 

@@ -10,7 +10,7 @@ Read [`docs/product-spec.md`](./docs/product-spec.md), [`docs/build-plan.md`](./
 - `apps/mobile` — Expo / React Native app (consumer, iOS-first). Excluded from the bun workspace; uses its own npm + Expo tooling. See [`apps/mobile/AGENTS.md`](./apps/mobile/AGENTS.md).
 - `packages/shared` — shared domain types + design system
 - `api` — Node + TypeScript backend
-- `supabase` — schema, migrations, seed data
+- `supabase` — schema, migrations, seed data. Migration validation (PGlite, in-memory Postgres) lives in `supabase/tests/`; run `bun run test:db` from the root before applying any trigger/RLS migration. `scripts/deploy-migration.mjs` applies one migration file to the live project.
 - `design/` — design workspace (prototypes, tokens, references). See [`design/CLAUDE.md`](./design/CLAUDE.md), [`design/SCREENS.md`](./design/SCREENS.md), [`design/DESIGN-SYSTEM.md`](./design/DESIGN-SYSTEM.md). Formerly the separate `aventure-design` repo.
 
 ## gstack
