@@ -32,10 +32,18 @@ insert into auth.users (id, email) values
 -- ---------------------------------------------------------------------------
 -- Consumer side (crew-app owned; minimal here, just enough for the FKs).
 -- ---------------------------------------------------------------------------
+-- These rows already exist by the time this runs. trg_auth_users_create_profile
+-- (20260723000000_auth_profiles_bootstrap.sql) fires on every auth.users insert
+-- and creates a minimal profiles row, so a plain INSERT here collides on
+-- profiles_pkey and aborts the entire seed. Upsert the display names onto the
+-- rows the trigger already made, which is also what the real signup flow does.
 insert into public.profiles (id, first_name, last_initial, avatar_url) values
   ('00000000-0000-0000-0000-0000000000b1', 'Marcus', 'T', null),
   ('00000000-0000-0000-0000-0000000000b2', 'Maya',   'R', null),
-  ('00000000-0000-0000-0000-0000000000b3', 'Theo',   'K', null);
+  ('00000000-0000-0000-0000-0000000000b3', 'Theo',   'K', null)
+on conflict (id) do update
+  set first_name   = excluded.first_name,
+      last_initial = excluded.last_initial;
 
 insert into public.crews (id, name, leader_user_id) values
   ('00000000-0000-0000-0000-0000000000e1', 'Weekend Warriors', '00000000-0000-0000-0000-0000000000b1');
@@ -48,11 +56,33 @@ insert into public.crew_members (crew_id, member_id, role) values
   ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000b3', 'member')
 on conflict (crew_id, member_id) do nothing;
 
+-- ---------------------------------------------------------------------------
+-- Time in this seed is RELATIVE, never absolute.
+--
+-- It used to be hardcoded (starts_at = 2026-07-10). Every one of those moments
+-- is now in the past, so a seeded database rendered the venue app as a product
+-- with no bookings: zero KPIs, an empty week grid, and no doorbell to answer.
+-- The mock data layer used relative offsets precisely to avoid that, and the
+-- seed has to do the same or it stops telling its own story the day after it
+-- is written.
+--
+-- vlocal(days, hours) = that wall-clock hour, N days from today, in The Vault's
+-- timezone. Bounded to this seed; not part of the app's schema.
+-- ---------------------------------------------------------------------------
+create or replace function pg_temp.vlocal(p_days integer, p_hours numeric)
+returns timestamptz
+language sql stable as $$
+  select (date_trunc('day', now() at time zone 'America/New_York')
+          + make_interval(days => p_days)
+          + make_interval(mins => (p_hours * 60)::integer))
+         at time zone 'America/New_York';
+$$;
+
 -- The crew's live quest-match request (the AI fans this out into offers).
 insert into public.crew_requests (id, crew_id, starts_at, party_size, status) values
   ('00000000-0000-0000-0000-0000000000f1',
    '00000000-0000-0000-0000-0000000000e1',
-   '2026-07-10 19:00:00-04', 4, 'matching');
+   pg_temp.vlocal(2, 19), 4, 'matching');
 
 -- ---------------------------------------------------------------------------
 -- Venues
@@ -106,7 +136,7 @@ cross join (values (0),(1),(2),(3),(4),(5),(6)) as d(dow);
 
 -- A holiday override: The Vault is closed July 4.
 insert into public.availability_overrides (venue_id, date, is_closed, reason) values
-  ('00000000-0000-0000-0000-0000000000c1', date '2026-07-04', true, 'Independence Day');
+  ('00000000-0000-0000-0000-0000000000c1', (pg_temp.vlocal(9, 0))::date, true, 'Holiday closure');
 
 -- ---------------------------------------------------------------------------
 -- Bookings
@@ -122,9 +152,9 @@ values
   ('00000000-0000-0000-0000-000000000010',
    '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000d1',
    '00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000b1',
-   'AVN-7K2Q', 'pending',
-   '2026-07-10 19:00:00-04', '2026-07-10 20:00:00-04',
-   4, 'Marcus T.', 9000, 0, 9000, '2026-06-28 15:00:00-04');
+   null, 'pending',
+   pg_temp.vlocal(2, 19), pg_temp.vlocal(2, 20),
+   4, 'Marcus T.', 9000, 0, 9000, now() - interval '2 hours');
 
 -- (2) COMPLETED last week, payout already released (drives V9 earnings totals).
 insert into public.bookings
@@ -137,10 +167,10 @@ values
    '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000d2',
    '00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000b1',
    'AVN-3M8P', 'completed',
-   '2026-06-20 18:00:00-04', '2026-06-20 19:00:00-04', '2026-06-20 17:45:00-04',
+   pg_temp.vlocal(-1, 18), pg_temp.vlocal(-1, 19), pg_temp.vlocal(-1, 17.75),
    8, 'Marcus T.', 8000, 0, 8000,
-   '2026-06-18 12:00:00-04', '2026-06-18 12:09:00-04',
-   '2026-06-20 17:46:00-04', '2026-06-20 19:05:00-04');
+   pg_temp.vlocal(-3, 12), pg_temp.vlocal(-3, 12.15),
+   pg_temp.vlocal(-1, 17.77), pg_temp.vlocal(-1, 19.08));
 
 -- Crew notes on the live booking (V7 icons: accessibility, occasion).
 insert into public.booking_notes (booking_id, type, body) values
@@ -163,8 +193,8 @@ insert into public.booking_offers
 values
   ('00000000-0000-0000-0000-000000000031',
    '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000c2',
-   '00000000-0000-0000-0000-0000000000d3', '2026-07-10 19:00:00-04', 2, 'offered',
-   '2026-06-28 15:00:00-04');
+   '00000000-0000-0000-0000-0000000000d3', pg_temp.vlocal(2, 19), 2, 'offered',
+   now() - interval '2 hours');
 
 -- ---------------------------------------------------------------------------
 -- Payouts. The Vault connected Stripe; Summit has not yet (deferred to first
@@ -184,7 +214,7 @@ insert into public.payouts
 values
   ('00000000-0000-0000-0000-000000000051', '00000000-0000-0000-0000-0000000000c1',
    'tr_demo_0001', 8000, 'paid',
-   '2026-06-20 19:05:00-04', '2026-06-23 11:00:00-04', '2026-06-23 00:00:00-04');
+   pg_temp.vlocal(-1, 19.08), pg_temp.vlocal(1, 11), pg_temp.vlocal(1, 0));
 
 insert into public.payout_bookings (payout_id, booking_id, amount_cents) values
   ('00000000-0000-0000-0000-000000000051', '00000000-0000-0000-0000-000000000020', 8000);
