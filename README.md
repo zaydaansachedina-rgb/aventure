@@ -32,6 +32,16 @@ bun run typecheck    # typecheck every workspace
 bun run build        # build every workspace
 ```
 
+## Deploying
+
+The venue app deploys to Vercel from [`apps/venue/vercel.json`](./apps/venue/vercel.json).
+See [`docs/deploy.md`](./docs/deploy.md) for project settings, the two build-time env
+vars, rollback, and the post-deploy checklist.
+
+Read the checklist before shipping: the SMS doorbell link (`/requests/:id?t=...`) is a
+cold deep link, so a host without an SPA fallback rewrite 404s it and venues cannot
+answer bookings.
+
 ## Workspaces
 
 | Package           | Path               | Description                        |
