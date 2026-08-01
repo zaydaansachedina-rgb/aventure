@@ -22,12 +22,26 @@
 import { createClient } from "@supabase/supabase-js";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
-const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+// Supabase renamed the browser-safe key from "anon" to "publishable", and both
+// names are in circulation: .env.local files predating the rename still say
+// ANON_KEY. Accepting either avoids the worst possible failure here, which is
+// not a helpful error but a BLANK PAGE: this module throws during import, so
+// React never mounts and there is no error boundary to catch it.
+const publishableKey =
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 if (!url || !publishableKey) {
-  throw new Error(
-    "Missing VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY: copy apps/venue/.env.example to .env.local and fill in the real values.",
-  );
+  // Logged as well as thrown, because the throw is invisible in a browser: the
+  // page renders white and devtools is the only place the reason appears.
+  const missing = [
+    !url && "VITE_SUPABASE_URL",
+    !publishableKey && "VITE_SUPABASE_PUBLISHABLE_KEY (or VITE_SUPABASE_ANON_KEY)",
+  ]
+    .filter(Boolean)
+    .join(" and ");
+  const message = `Missing ${missing}. Copy apps/venue/.env.example to .env.local and fill in the real values, then restart the dev server (Vite reads env at startup).`;
+  console.error(`[aventure/venue] ${message}`);
+  throw new Error(message);
 }
 
 export const supabase = createClient(url, publishableKey, {
