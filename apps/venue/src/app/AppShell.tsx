@@ -5,6 +5,7 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@aventure/shared/design";
+import { useAuth } from "../lib/auth/AuthProvider.js";
 import {
   AvailabilityIcon,
   BookingsIcon,
@@ -105,6 +106,7 @@ export function AppShell({
   pendingRequestId: string | null;
   children: ReactNode;
 }) {
+  const { signOut } = useAuth();
   const { groups, foot } = buildNav(pendingRequestId);
   const initials =
     venueName
@@ -153,12 +155,21 @@ export function AppShell({
                 <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-secondary font-display text-sm font-semibold text-white">
                   {initials}
                 </span>
-                <span className="min-w-0 leading-tight">
+                <span className="min-w-0 flex-1 leading-tight">
                   <span className="block truncate text-[13px] font-bold text-ink">{venueName}</span>
                   <span className="block text-[11px] text-muted">
                     {isFounding ? "Founding venue" : "Venue partner"}
                   </span>
                 </span>
+                {/* No confirm step: signing out of a shared front-desk browser
+                    should be one action, and nothing is lost by it. */}
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  className="shrink-0 rounded px-1.5 py-1 text-[11px] font-semibold text-muted-dark hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  Sign out
+                </button>
               </div>
             </div>
           </div>

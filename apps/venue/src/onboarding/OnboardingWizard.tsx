@@ -10,6 +10,7 @@ import { AllSetStep } from "./steps/AllSetStep.js";
 import { StripeConnectStub } from "./steps/StripeConnectStub.js";
 import { useOnboardingDraft } from "./useOnboardingDraft.js";
 import { submitOnboarding } from "./submitOnboarding.js";
+import { useAuth } from "../lib/auth/AuthProvider.js";
 import { STEP_KEYS } from "./types.js";
 import { validateStep } from "./validation.js";
 
@@ -34,6 +35,8 @@ export function OnboardingWizard() {
   const [showErrors, setShowErrors] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [finishing, setFinishing] = useState(false);
+  const { refreshVenue } = useAuth();
   const [showPayouts, setShowPayouts] = useState(false);
   const [resumeDismissed, setResumeDismissed] = useState(false);
   const operatorVenue = useMemo(detectOperatorVenue, []);
@@ -128,6 +131,18 @@ export function OnboardingWizard() {
           draft={draft}
           onViewPayouts={() => setShowPayouts(true)}
           onStartOver={startOver}
+          finishing={finishing}
+          onFinish={() => {
+            setFinishing(true);
+            // Clear the local draft first: it has served its purpose, and a
+            // stale draft left in localStorage is what makes a returning owner
+            // replay a submit the RPC then has to reject.
+            reset();
+            // No navigate() here either. refreshVenue re-reads the row the
+            // wizard just created, AuthProvider flips to 'ready', and its guard
+            // routes off /onboarding. One owner of routing, not two.
+            void refreshVenue().finally(() => setFinishing(false));
+          }}
         />
       </Page>
     );

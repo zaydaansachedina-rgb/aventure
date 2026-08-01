@@ -5,9 +5,17 @@ interface AllSetStepProps {
   draft: OnboardingDraft;
   onViewPayouts: () => void;
   onStartOver: () => void;
+  onFinish: () => void;
+  finishing?: boolean;
 }
 
-export function AllSetStep({ draft, onViewPayouts, onStartOver }: AllSetStepProps) {
+export function AllSetStep({
+  draft,
+  onViewPayouts,
+  onStartOver,
+  onFinish,
+  finishing = false,
+}: AllSetStepProps) {
   const name = draft.venueName.trim() || "Your venue";
 
   return (
@@ -39,7 +47,14 @@ export function AllSetStep({ draft, onViewPayouts, onStartOver }: AllSetStepProp
         </div>
       </div>
 
-      <div className="mt-8">
+      {/* Finishing is what flips the route guard from needs_onboarding to
+          ready: it re-reads the venue row this wizard just created. Doing it on
+          submit instead would bounce the owner straight to the dashboard and
+          they would never see this screen. */}
+      <div className="mt-8 flex flex-col items-center gap-3">
+        <Button size="lg" onClick={onFinish} disabled={finishing}>
+          {finishing ? "Opening..." : "Go to your dashboard"}
+        </Button>
         <Button variant="ghost" onClick={onStartOver}>
           Set up another venue
         </Button>
