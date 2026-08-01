@@ -4,7 +4,7 @@
 // not first-time entry. Same Golden Hour shell as the rest of the app.
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Button, cn } from "@aventure/shared/design";
 import { useAsync } from "../../lib/useAsync.js";
 import { getVenue, getOfferings, getAvailability } from "../../data/repo.js";
@@ -76,6 +76,14 @@ export function SettingsScreen() {
   const venue = useAsync(getVenue, []);
   const offerings = useAsync(getOfferings, []);
   const availability = useAsync(getAvailability, []);
+  const location = useLocation();
+
+  // Nav items (Offerings, Venue profile) deep-link here via a hash anchor.
+  useEffect(() => {
+    if (!location.hash) return;
+    const el = document.getElementById(location.hash.slice(1));
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [location.hash]);
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-5">
@@ -86,8 +94,12 @@ export function SettingsScreen() {
         </p>
       </header>
 
-      <VenueBasicsSection venue={venue.data} />
-      <OfferingsSection offerings={offerings.data} />
+      <div id="venue-basics" className="scroll-mt-6">
+        <VenueBasicsSection venue={venue.data} />
+      </div>
+      <div id="offerings" className="scroll-mt-6">
+        <OfferingsSection offerings={offerings.data} />
+      </div>
       <AvailabilitySection availability={availability.data} />
       <AccountSection />
       <BookingsSection accepting={venue.data?.acceptingBookings ?? null} />

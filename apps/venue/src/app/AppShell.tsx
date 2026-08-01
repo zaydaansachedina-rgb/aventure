@@ -1,47 +1,171 @@
 // The authenticated venue app shell: a left navigation grouped by domain
-// (Navan / established-business feel) with the active venue name at the top.
+// (Navan / established-business feel), matching the approved design
+// reference (design/screens/venue-dashboard) — grouped nav with a Venue and
+// a Finance section, Settings + venue-identity chip pinned to the bottom.
 import type { ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { cn } from "@aventure/shared/design";
+import {
+  AvailabilityIcon,
+  BookingsIcon,
+  CalendarIcon,
+  DashboardIcon,
+  EarningsIcon,
+  OfferingsIcon,
+  SettingsIcon,
+  VenueProfileIcon,
+} from "../components/icons.js";
 
-const NAV = [
-  { to: "/", label: "Dashboard", end: true },
-  { to: "/calendar", label: "Calendar" },
-  { to: "/earnings", label: "Earnings" },
-  { to: "/settings", label: "Settings" },
-];
+interface NavItem {
+  to: string;
+  label: string;
+  icon: (props: { className?: string }) => ReactNode;
+  isActive: (pathname: string, hash: string) => boolean;
+  badge?: number;
+}
 
-export function AppShell({ venueName, children }: { venueName: string; children: ReactNode }) {
+function buildNav(pendingRequestId: string | null): { groups: NavItem[][]; foot: NavItem } {
+  const groups: NavItem[][] = [
+    [
+      { to: "/", label: "Dashboard", icon: DashboardIcon, isActive: (p) => p === "/" },
+      { to: "/calendar", label: "Calendar", icon: CalendarIcon, isActive: (p) => p === "/calendar" },
+      {
+        to: pendingRequestId ? `/requests/${pendingRequestId}` : "/calendar",
+        label: "Bookings",
+        icon: BookingsIcon,
+        isActive: () => false, // /requests/:id renders full-screen, outside this shell
+        badge: pendingRequestId ? 1 : undefined,
+      },
+    ],
+    [
+      {
+        to: "/settings#offerings",
+        label: "Offerings",
+        icon: OfferingsIcon,
+        isActive: (p, h) => p === "/settings" && h === "#offerings",
+      },
+      {
+        // No standalone availability screen — hours live on the calendar.
+        to: "/calendar",
+        label: "Availability",
+        icon: AvailabilityIcon,
+        isActive: () => false,
+      },
+      {
+        to: "/settings#venue-basics",
+        label: "Venue profile",
+        icon: VenueProfileIcon,
+        isActive: (p, h) => p === "/settings" && h === "#venue-basics",
+      },
+    ],
+    [
+      { to: "/earnings", label: "Earnings", icon: EarningsIcon, isActive: (p) => p === "/earnings" },
+    ],
+  ];
+  const foot: NavItem = {
+    to: "/settings",
+    label: "Settings",
+    icon: SettingsIcon,
+    isActive: (p, h) => p === "/settings" && h === "",
+  };
+  return { groups, foot };
+}
+
+function NavLinkItem({ item }: { item: NavItem }) {
+  const location = useLocation();
+  const active = item.isActive(location.pathname, location.hash);
+  const IconComp = item.icon;
+  return (
+    <Link
+      to={item.to}
+      className={cn(
+        "flex min-h-11 items-center gap-2.5 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-sm font-medium transition-colors",
+        active ? "bg-secondary/10 font-bold text-secondary" : "text-muted-dark hover:bg-card hover:text-ink",
+      )}
+    >
+      <IconComp className="h-[18px] w-[18px] shrink-0" />
+      <span>{item.label}</span>
+      {item.badge ? (
+        <span className="ml-auto flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-white">
+          {item.badge}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+export function AppShell({
+  venueName,
+  isFounding,
+  pendingRequestId,
+  children,
+}: {
+  venueName: string;
+  isFounding: boolean;
+  pendingRequestId: string | null;
+  children: ReactNode;
+}) {
+  const { groups, foot } = buildNav(pendingRequestId);
+  const initials =
+    venueName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w.charAt(0).toUpperCase())
+      .join("") || "V";
+
   return (
     <div className="min-h-screen bg-cream text-ink">
       <div className="mx-auto flex max-w-6xl flex-col md:flex-row">
         {/* Left nav */}
-        <aside className="shrink-0 border-divider md:min-h-screen md:w-60 md:border-r">
-          <div className="px-5 py-6">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted">Aventure for venues</p>
-            <p className="mt-1 font-display text-xl font-semibold text-ink">{venueName}</p>
+        <aside className="shrink-0 border-divider md:sticky md:top-0 md:flex md:h-screen md:w-60 md:flex-col md:border-r">
+          <div className="flex flex-col gap-[26px] px-4 pt-[26px] pb-[22px] md:h-full">
+            <div className="flex items-baseline gap-2 px-2">
+              <p className="font-display text-xl font-bold text-ink">Aventure</p>
+              <span className="rounded-full bg-secondary/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-secondary">
+                For venues
+              </span>
+            </div>
+
+            <nav className="flex flex-1 flex-col gap-[22px] overflow-x-auto md:overflow-visible">
+              {groups.map((group, i) => (
+                <div key={i} className="flex flex-col gap-0.5">
+                  {i === 1 ? (
+                    <p className="px-2.5 pb-1.5 text-[10px] font-medium uppercase tracking-wide text-muted">
+                      Venue
+                    </p>
+                  ) : null}
+                  {i === 2 ? (
+                    <p className="px-2.5 pb-1.5 text-[10px] font-medium uppercase tracking-wide text-muted">
+                      Finance
+                    </p>
+                  ) : null}
+                  {group.map((item) => (
+                    <NavLinkItem key={item.label} item={item} />
+                  ))}
+                </div>
+              ))}
+            </nav>
+
+            <div className="flex flex-col gap-2.5">
+              <NavLinkItem item={foot} />
+              <div className="flex items-center gap-2.5 rounded-xl border border-divider bg-card p-2">
+                <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-secondary font-display text-sm font-semibold text-white">
+                  {initials}
+                </span>
+                <span className="min-w-0 leading-tight">
+                  <span className="block truncate text-[13px] font-bold text-ink">{venueName}</span>
+                  <span className="block text-[11px] text-muted">
+                    {isFounding ? "Founding venue" : "Venue partner"}
+                  </span>
+                </span>
+              </div>
+            </div>
           </div>
-          <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:overflow-visible md:pb-0">
-            {NAV.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  cn(
-                    "whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                    isActive ? "bg-primary/15 text-primary-dark" : "text-muted-dark hover:bg-card hover:text-ink",
-                  )
-                }
-              >
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
         </aside>
 
         {/* Content */}
-        <main className="min-w-0 flex-1 px-5 py-6 md:px-8 md:py-8">{children}</main>
+        <main className="min-w-0 flex-1 px-5 pt-6 pb-10 md:px-[34px] md:pt-[26px] md:pb-14">{children}</main>
       </div>
     </div>
   );

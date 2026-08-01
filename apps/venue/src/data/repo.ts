@@ -35,6 +35,8 @@ export interface VenueSummary {
 export interface DashboardKpis {
   bookingsToday: number;
   occupancyPct: number; // booked capacity vs. open capacity today
+  seatsBookedToday: number;
+  dailyCapacity: number;
   revenuePendingCents: number; // confirmed-but-not-yet-paid-out
   noShowsThisWeek: number;
 }
@@ -114,6 +116,7 @@ export interface EarningsSummary {
   payoutsEnabled: boolean;
   paidTotalCents: number;
   pendingTotalCents: number;
+  thisMonthTotalCents: number;
   payouts: PayoutView[];
 }
 
@@ -264,6 +267,8 @@ export function getDashboardKpis(): Promise<DashboardKpis> {
   return ok({
     bookingsToday: today.length,
     occupancyPct: Math.round((seatsBooked / dailyCapacity) * 100),
+    seatsBookedToday: seatsBooked,
+    dailyCapacity,
     revenuePendingCents: revenuePending,
     noShowsThisWeek: 0,
   });
@@ -277,13 +282,31 @@ export function getTodaysBookings(): Promise<BookingSummary[]> {
   );
 }
 
+// The live doorbell request, shaped like a booking so it can be placed on the
+// week grid (as a "pending" slot) alongside confirmed bookings — the venue
+// owner needs to see where it would sit before deciding to accept it.
+function requestAsSummary(r: BookingRequest): BookingSummary {
+  return {
+    id: r.id,
+    status: "pending",
+    offeringName: r.offeringName,
+    startsAt: r.startsAt,
+    endsAt: r.endsAt,
+    partySize: r.partySize,
+    crewLeaderName: r.crewLeaderName,
+    amountCents: r.amountCents,
+    payoutAmountCents: r.payoutAmountCents,
+    confirmationReference: null,
+  };
+}
+
 export function getUpcomingBookings(): Promise<BookingSummary[]> {
   const now = Date.now();
-  return ok(
-    BOOKINGS.filter((b) => new Date(b.startsAt).getTime() >= now - 12 * 3600_000)
-      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-      .map(toSummary),
+  const confirmed = BOOKINGS.filter((b) => new Date(b.startsAt).getTime() >= now - 12 * 3600_000).map(
+    toSummary,
   );
+  const withRequest = REQUEST ? [...confirmed, requestAsSummary(REQUEST)] : confirmed;
+  return ok(withRequest.sort((a, b) => a.startsAt.localeCompare(b.startsAt)));
 }
 
 export function getBooking(id: string): Promise<BookingDetail | null> {
@@ -305,11 +328,19 @@ export function getOfferings(): Promise<OfferingView[]> {
 export function getEarnings(): Promise<EarningsSummary> {
   const paid = PAYOUTS.filter((p) => p.status === "paid").reduce((n, p) => n + p.amountCents, 0);
   const pending = PAYOUTS.filter((p) => p.status === "pending" || p.status === "in_transit").reduce((n, p) => n + p.amountCents, 0);
+  const now = new Date();
+  const thisMonth = PAYOUTS
+    .filter((p) => {
+      const d = new Date(p.initiatedAt);
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+    })
+    .reduce((n, p) => n + p.amountCents, 0);
   return ok({
     stripeStatus: STRIPE_STATUS,
     payoutsEnabled: PAYOUTS_ENABLED,
     paidTotalCents: paid,
     pendingTotalCents: pending,
+    thisMonthTotalCents: thisMonth,
     payouts: [...PAYOUTS].sort((a, b) => b.initiatedAt.localeCompare(a.initiatedAt)),
   });
 }

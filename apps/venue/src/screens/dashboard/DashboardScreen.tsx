@@ -1,115 +1,211 @@
 // Screen V5 — Dashboard home. The screen a venue owner opens every day:
-// a live doorbell banner (if a request is waiting), a KPI strip (Navan pattern),
-// and today's confirmed bookings.
+// a personalized greeting, a KPI strip (Navan pattern), the same week grid
+// used on Calendar (paired with a Today $-total panel), and a "New request"
+// entry point in the topbar when one is waiting.
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@aventure/shared/design";
 import { useAsync } from "../../lib/useAsync.js";
 import { formatDayLong, formatMoney, formatTime } from "../../lib/format.js";
-import { Avatar, Card, SectionHeading, StatusPill } from "../../components/ui.js";
+import { Card } from "../../components/ui.js";
 import {
+  getAvailability,
   getDashboardKpis,
   getLiveRequest,
   getTodaysBookings,
+  getUpcomingBookings,
+  getVenue,
 } from "../../data/repo.js";
+import {
+  WeekGrid,
+  computeWeek,
+  formatWeekRange,
+  seedHours,
+  venueFractionalHour,
+} from "../../components/WeekGrid.js";
+
+function greetingWord(hour: number): string {
+  if (hour < 12) return "morning";
+  if (hour < 17) return "afternoon";
+  return "evening";
+}
 
 export function DashboardScreen() {
+  const venue = useAsync(getVenue, []);
   const kpis = useAsync(getDashboardKpis, []);
   const bookings = useAsync(getTodaysBookings, []);
+  const weekBookings = useAsync(getUpcomingBookings, []);
+  const availability = useAsync(getAvailability, []);
   const request = useAsync(getLiveRequest, []);
 
-  const today = new Date().toISOString();
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const week = useMemo(() => computeWeek(nowMs), [nowMs]);
+  const nowFrac = venueFractionalHour(new Date(nowMs));
+  const hours = useMemo(() => seedHours(availability.data ?? []), [availability.data]);
+
+  const today = new Date(nowMs).toISOString();
+  const localHour = Number(
+    new Intl.DateTimeFormat("en-US", { hour: "2-digit", hour12: false, timeZone: "America/New_York" }).format(
+      new Date(nowMs),
+    ),
+  );
+  const firstName = venue.data?.contactName.split(" ")[0] ?? "";
+
+  const todayTotalCents = (bookings.data ?? []).reduce((n, b) => n + b.amountCents, 0);
+  const todayCount = bookings.data?.length ?? 0;
 
   return (
     <div className="flex flex-col gap-6">
-      <header>
-        <h1 className="font-display text-3xl font-semibold text-ink">Today</h1>
-        <p className="mt-1 text-muted-dark">{formatDayLong(today)}</p>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="font-display text-3xl font-semibold text-ink">
+            {firstName ? `Good ${greetingWord(localHour)}, ${firstName}` : "Today"}
+          </h1>
+          <p className="mt-1 text-muted-dark">
+            {formatDayLong(today)}
+            {todayCount > 0 ? ` · ${todayCount} booking${todayCount === 1 ? "" : "s"} on the calendar today` : ""}
+          </p>
+        </div>
+        {request.data ? (
+          <Link to={`/requests/${request.data.id}`}>
+            <Button size="lg" className="gap-2">
+              <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ink px-1 text-[11px] font-bold text-primary">
+                1
+              </span>
+              New request
+            </Button>
+          </Link>
+        ) : null}
       </header>
 
-      {/* Live doorbell */}
-      {request.data ? (
-        <Card className="border-primary/40 bg-primary/5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-primary-dark">
-                New booking request
-              </p>
-              <p className="mt-1 font-display text-lg font-semibold text-ink">
-                {request.data.partySize} guests · {request.data.offeringName} ·{" "}
-                {formatTime(request.data.startsAt)}
-              </p>
-              <p className="text-sm text-muted-dark">
-                {request.data.crewLeaderName} · {formatMoney(request.data.payoutAmountCents)} payout · already paid
-              </p>
-            </div>
-            <Link to={`/requests/${request.data.id}`}>
-              <Button size="lg" className="w-full sm:w-auto">
-                Review request
-              </Button>
-            </Link>
-          </div>
-        </Card>
-      ) : null}
-
       {/* KPI strip */}
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Kpi label="Bookings today" value={kpis.data ? String(kpis.data.bookingsToday) : "—"} />
-        <Kpi label="Occupancy" value={kpis.data ? `${kpis.data.occupancyPct}%` : "—"} />
+        <Kpi
+          label="Occupancy"
+          value={kpis.data ? `${kpis.data.occupancyPct}%` : "—"}
+          caption={
+            kpis.data ? `${kpis.data.seatsBookedToday} of ${kpis.data.dailyCapacity} seats filled` : undefined
+          }
+        />
         <Kpi
           label="Revenue pending"
           value={kpis.data ? formatMoney(kpis.data.revenuePendingCents) : "—"}
+          caption="Clears on your next payout"
         />
-        <Kpi label="No-shows this week" value={kpis.data ? String(kpis.data.noShowsThisWeek) : "—"} />
+        <Kpi
+          label="No-shows this week"
+          value={kpis.data ? String(kpis.data.noShowsThisWeek) : "—"}
+          caption={kpis.data && kpis.data.noShowsThisWeek > 0 ? "Charged to the crew" : undefined}
+        />
       </section>
 
-      {/* Today's bookings */}
-      <section>
-        <SectionHeading action={<Link to="/calendar" className="text-sm font-medium text-secondary hover:underline">View calendar</Link>}>
-          Today's bookings
-        </SectionHeading>
+      {/* This week + Today */}
+      <section className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.62fr)_minmax(280px,1fr)]">
         <Card className="p-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-divider px-5 pt-[18px] pb-[14px]">
+            <div>
+              <h2 className="font-display text-lg font-semibold text-ink">This week</h2>
+              <p className="mt-0.5 text-xs text-muted">{formatWeekRange(week.days)}</p>
+            </div>
+            <div className="flex items-center gap-4 text-xs text-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <i className="h-2.5 w-2.5 rounded-sm bg-secondary/30" />
+                Confirmed
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <i className="h-2.5 w-2.5 rounded-sm bg-primary/30" />
+                New request
+              </span>
+            </div>
+          </div>
+          <WeekGrid
+            days={week.days}
+            hours={hours}
+            blocked={[]}
+            bookings={weekBookings.data ?? []}
+            nowFrac={nowFrac}
+          />
+        </Card>
+
+        <Card className="p-0">
+          <div className="border-b border-divider px-5 pt-[18px] pb-[14px]">
+            <h2 className="font-display text-lg font-semibold text-ink">Today</h2>
+            <p className="mt-0.5 text-xs text-muted">{formatDayLong(today)}</p>
+          </div>
+
+          {todayCount > 0 ? (
+            <div className="mx-5 mt-4 flex items-baseline gap-2 rounded-xl border border-divider bg-cream px-3.5 py-3">
+              <span className="text-xl font-bold tabular-nums text-ink">{formatMoney(todayTotalCents)}</span>
+              <span className="text-xs text-muted">
+                booked today across {todayCount} group{todayCount === 1 ? "" : "s"}
+              </span>
+            </div>
+          ) : null}
+
           {bookings.loading ? (
             <p className="p-5 text-muted-dark">Loading…</p>
           ) : bookings.data && bookings.data.length > 0 ? (
-            <ul className="divide-y divide-divider">
+            <ul className="mt-2 flex flex-col">
               {bookings.data.map((b) => (
-                <li key={b.id}>
+                <li key={b.id} className="border-t border-divider first:border-t-0">
                   <Link
-                    to={`/bookings/${b.id}`}
-                    className="flex items-center gap-4 p-4 transition-colors hover:bg-cream"
+                    to={b.status === "pending" ? `/requests/${b.id}` : `/bookings/${b.id}`}
+                    className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-cream"
                   >
-                    <div className="w-20 shrink-0">
-                      <p className="font-semibold text-ink">{formatTime(b.startsAt)}</p>
-                      <p className="text-xs text-muted">{b.endsAt ? formatTime(b.endsAt) : ""}</p>
+                    <div className="w-14 shrink-0">
+                      <p className="text-sm font-bold text-ink">{formatTime(b.startsAt)}</p>
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium text-ink">{b.offeringName}</p>
-                      <p className="truncate text-sm text-muted-dark">
-                        {b.partySize} guests · {b.crewLeaderName}
+                      <p className="truncate text-sm font-semibold text-ink">{b.offeringName}</p>
+                      <p className="truncate text-xs text-muted-dark">
+                        {b.crewLeaderName} · {b.partySize} guests
                       </p>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <Avatar name={b.crewLeaderName} color="#2D6A4F" />
-                      <StatusPill status={b.status} />
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <p className="text-sm font-bold tabular-nums text-ink">{formatMoney(b.amountCents)}</p>
+                      <span
+                        className={
+                          b.status === "pending"
+                            ? "rounded-full bg-primary px-2.5 py-0.5 text-[10px] font-bold text-ink"
+                            : "rounded-full bg-success/15 px-2.5 py-0.5 text-[10px] font-bold text-success"
+                        }
+                      >
+                        {b.status === "pending" ? "New request" : "Confirmed"}
+                      </span>
                     </div>
                   </Link>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="p-5 text-muted-dark">No bookings today yet. They'll appear here the moment a crew is confirmed.</p>
+            <p className="p-5 text-muted-dark">
+              No bookings today yet. They'll appear here the moment a crew is confirmed.
+            </p>
           )}
+
+          <div className="border-t border-divider px-5 py-3.5">
+            <Link to="/calendar" className="text-sm font-semibold text-secondary hover:underline">
+              Manage availability
+            </Link>
+          </div>
         </Card>
       </section>
     </div>
   );
 }
 
-function Kpi({ label, value }: { label: string; value: string }) {
+function Kpi({ label, value, caption }: { label: string; value: string; caption?: string }) {
   return (
     <Card>
       <p className="text-sm text-muted-dark">{label}</p>
-      <p className="mt-1 font-display text-2xl font-semibold text-ink">{value}</p>
+      <p className="mt-3 font-display text-2xl font-semibold text-ink">{value}</p>
+      {caption ? <p className="mt-2 text-xs text-muted">{caption}</p> : null}
     </Card>
   );
 }
