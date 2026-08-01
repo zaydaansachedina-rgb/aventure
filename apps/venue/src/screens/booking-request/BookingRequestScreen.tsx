@@ -3,11 +3,12 @@
 // Calm, focused, big touch targets. Accept or Decline a crew that was just matched.
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, useSearchParams, Link } from "react-router-dom";
 import { Button, cn } from "@aventure/shared/design";
 import { useAsync } from "../../lib/useAsync.js";
-import { getLiveRequest } from "../../data/repo.js";
-import type { BookingNoteView, BookingRequest } from "../../data/repo.js";
+import { getRequestByToken, respondToBooking } from "../../data/doorbell.js";
+import type { DoorbellRequest } from "../../data/doorbell.js";
+import type { BookingNoteView } from "../../data/repo.js";
 import {
   formatCountdown,
   formatDayLong,
@@ -15,7 +16,7 @@ import {
   formatTime,
 } from "../../lib/format.js";
 
-type Resolution = "pending" | "accepted" | "declined";
+type Resolution = "pending" | "accepted" | "declined" | "expired";
 
 // Note tags, by type. Each note is clearly labelled so the venue can scan it.
 const NOTE_META: Record<
@@ -29,18 +30,59 @@ const NOTE_META: Record<
 };
 
 export function BookingRequestScreen() {
-  // The mock returns one request regardless of id, but we read it to stay honest
-  // to the /requests/:id route the SMS link points at.
-  useParams();
-  const request = useAsync(getLiveRequest, []);
+  // The id in the path and the token in the query are BOTH required, and both
+  // are checked server-side. The previous version called useParams() and threw
+  // the result away, so with two pending bookings the SMS link for one rendered
+  // the other, and a venue could accept the wrong crew.
+  const { id } = useParams<{ id: string }>();
+  const [search] = useSearchParams();
+  const token = search.get("t") ?? "";
+
+  const request = useAsync(
+    () => (id && token ? getRequestByToken(id, token) : Promise.resolve(null)),
+    [id, token],
+  );
 
   const [resolution, setResolution] = useState<Resolution>("pending");
-  // A confirmation reference is minted the moment the venue accepts.
   const [confirmation, setConfirmation] = useState<string | null>(null);
+  const [responding, setResponding] = useState(false);
+  const [responseError, setResponseError] = useState<string | null>(null);
 
-  function accept() {
-    setConfirmation(mintReference());
-    setResolution("accepted");
+  // Every decision about whether this response is valid belongs to the server.
+  // The countdown on this screen runs on the browser's clock, and a phone even
+  // a few minutes slow would otherwise let a venue accept a booking the expiry
+  // sweeper has already routed to a backup venue: two venues, one crew.
+  async function respond(action: "accept" | "decline") {
+    if (!id || !token || responding) return;
+    setResponding(true);
+    setResponseError(null);
+
+    const { outcome, confirmationReference } = await respondToBooking(id, token, action);
+    setResponding(false);
+
+    switch (outcome) {
+      case "accepted":
+        setConfirmation(confirmationReference);
+        setResolution("accepted");
+        return;
+      case "declined":
+        setResolution("declined");
+        return;
+      case "already_answered":
+        // Someone else on the same front-desk phone got there first. Show the
+        // real result rather than an error: the booking is settled either way.
+        setConfirmation(confirmationReference);
+        setResolution(confirmationReference ? "accepted" : "declined");
+        return;
+      case "expired":
+        setResolution("expired");
+        return;
+      case "not_found":
+        setResolution("expired");
+        return;
+      default:
+        setResponseError("That did not go through. Check your signal and try again.");
+    }
   }
 
   return (
@@ -68,20 +110,37 @@ export function BookingRequestScreen() {
             <AcceptedState request={request.data} confirmation={confirmation} />
           ) : resolution === "declined" ? (
             <DeclinedState />
+          ) : resolution === "expired" ? (
+            <ExpiredState />
           ) : (
-            <PendingState
-              request={request.data}
-              onAccept={accept}
-              onDecline={() => setResolution("declined")}
-            />
+            <>
+              <PendingState
+                request={request.data}
+                onAccept={() => void respond("accept")}
+                onDecline={() => void respond("decline")}
+                busy={responding}
+              />
+              {responseError ? (
+                <p role="alert" className="mt-4 text-center text-sm font-medium text-error">
+                  {responseError}
+                </p>
+              ) : null}
+            </>
           )
         ) : (
+          // Reached when the link is incomplete or the token does not match.
+          // It used to say "This request is no longer open", which was a guess
+          // stated as fact: the same empty result is produced by a truncated
+          // SMS link, and a venue told the request was closed will not try
+          // again. Say what is actually known.
           <Card>
             <h1 className="font-display text-2xl font-semibold text-ink">
-              This request is no longer open
+              We could not open this request
             </h1>
             <p className="mt-2 text-muted-dark">
-              It may have already been answered. Everything you need is on your dashboard.
+              {token
+                ? "This link may have been cut short, or it may belong to a different venue. Open the full link from your text message, or check your dashboard."
+                : "This link is missing part of its address. Open the full link from your text message."}
             </p>
             <div className="mt-6">
               <Link to="/">
@@ -101,11 +160,16 @@ function PendingState({
   request,
   onAccept,
   onDecline,
+  busy = false,
 }: {
-  request: BookingRequest;
+  request: DoorbellRequest;
   onAccept: () => void;
   onDecline: () => void;
+  busy?: boolean;
 }) {
+  // Display only. The server re-checks the window on every response, so a
+  // wrong client clock changes what this screen looks like, never what it can
+  // actually do.
   const expired = useCountdown(request.requestExpiresAt) === "expired";
 
   return (
@@ -138,16 +202,20 @@ function PendingState({
 
       {request.notes.length > 0 ? <Notes notes={request.notes} /> : null}
 
+      {/* Disabled while a response is in flight: this screen lives on a phone
+          on a counter, and a double tap must not fire two responses. The
+          server is idempotent about it (the second gets already_answered), but
+          the button should not invite the second tap. */}
       <div className="mt-6 flex flex-col gap-3">
-        <Button size="lg" className="w-full" onClick={onAccept} disabled={expired}>
-          Accept booking
+        <Button size="lg" className="w-full" onClick={onAccept} disabled={expired || busy}>
+          {busy ? "Sending..." : "Accept booking"}
         </Button>
         <Button
           variant="secondary"
           size="lg"
           className="w-full"
           onClick={onDecline}
-          disabled={expired}
+          disabled={expired || busy}
         >
           Decline
         </Button>
@@ -160,7 +228,7 @@ function AcceptedState({
   request,
   confirmation,
 }: {
-  request: BookingRequest;
+  request: DoorbellRequest;
   confirmation: string | null;
 }) {
   return (
@@ -189,6 +257,37 @@ function AcceptedState({
           </div>
         ) : null}
 
+        <div className="mt-6">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 rounded-md px-2 py-2.5 text-sm font-bold text-secondary hover:underline"
+          >
+            Back to dashboard
+            <ArrowIcon className="h-4 w-4" />
+          </Link>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+// Distinct from DeclinedState: the venue did not turn this crew away, the
+// window closed. Saying "declined" here would misreport what happened to the
+// person reading it.
+function ExpiredState() {
+  return (
+    <Card>
+      <div className="px-1 py-1 text-center">
+        <Mark tone="muted">
+          <XIcon className="h-7 w-7" />
+        </Mark>
+        <h2 className="font-display text-[23px] font-semibold text-ink">
+          This one timed out.
+        </h2>
+        <p className="mx-auto mt-2 max-w-[42ch] text-[15px] text-muted-dark">
+          We already sent it on to another venue so the crew was not left
+          waiting. Nothing went wrong on your end.
+        </p>
         <div className="mt-6">
           <Link
             to="/"
@@ -370,16 +469,6 @@ function useCountdown(toIso: string | null): string {
     () => (toIso ? formatCountdown(toIso, now) : ""),
     [toIso, now],
   );
-}
-
-// Mint a short, human-readable confirmation reference (e.g. "AVN-7K2Q").
-function mintReference(): string {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "";
-  for (let i = 0; i < 4; i++) {
-    code += alphabet[Math.floor(Math.random() * alphabet.length)];
-  }
-  return `AVN-${code}`;
 }
 
 // ---- Icons (inline, stroke = currentColor) ---------------------------------
