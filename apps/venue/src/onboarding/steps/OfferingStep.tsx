@@ -47,6 +47,14 @@ export function OfferingStep({
         error={errors.capacity}
       />
       <Field
+        label="How long does it run?"
+        hint="In minutes. We use this to block the right amount of time on your calendar."
+        inputMode="numeric"
+        value={draft.durationMinutes}
+        onChange={(e) => update({ durationMinutes: e.target.value })}
+        error={errors.durationMinutes}
+      />
+      <Field
         label="Group price"
         hint="What a whole group pays for this, not per person."
         inputMode="decimal"

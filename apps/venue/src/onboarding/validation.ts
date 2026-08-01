@@ -1,3 +1,4 @@
+import { needsVenueTypeOther } from "./types.js";
 import type { OnboardingDraft, StepKey } from "./types.js";
 
 export type Errors = Partial<Record<keyof OnboardingDraft, string>>;
@@ -30,7 +31,13 @@ export function validateStep(step: StepKey, d: OnboardingDraft): Errors {
 
   if (step === "basics") {
     if (!d.venueName.trim()) e.venueName = "Add your venue name.";
-    if (!d.venueType) e.venueType = "Pick what kind of place this is.";
+    if (!d.venueTypeId) {
+      e.venueTypeId = "Pick what kind of place this is.";
+    } else if (needsVenueTypeOther(d) && !d.venueTypeOther.trim()) {
+      // venue_type_other_present (20260626120100_venues.sql) makes this a hard
+      // requirement, not a nicety: 'other' with a null label fails the insert.
+      e.venueTypeOther = "Tell us what kind of place this is.";
+    }
     if (!d.address.trim()) e.address = "Add your address.";
     if (!d.contactName.trim()) e.contactName = "Add a contact name.";
     if (!d.contactIdentifier.trim()) {
@@ -64,26 +71,38 @@ export function validateStep(step: StepKey, d: OnboardingDraft): Errors {
     } else if (!isPositiveInt(d.capacity)) {
       e.capacity = "Enter a whole number.";
     }
+    // offerings.duration_minutes is NOT NULL and drives bookings.ends_at, which
+    // drives the calendar block height. It was never collected before.
+    if (!d.durationMinutes.trim()) {
+      e.durationMinutes = "How long does it run, in minutes?";
+    } else if (!isPositiveInt(d.durationMinutes)) {
+      e.durationMinutes = "Enter a whole number of minutes.";
+    }
   }
 
   if (step === "availability") {
     if (!d.bookingMode) {
       e.bookingMode = "Pick how you take bookings.";
-    } else if (d.bookingMode === "hours") {
+    } else {
+      // Both modes need open days and an open/close range: availability_hours
+      // is the Layer 1 baseline the matcher books against regardless of whether
+      // the venue runs fixed slots inside those hours.
+      if (d.openDays.length === 0) e.openDays = "Pick at least one day you are open.";
       if (!d.openTime) e.openTime = "Add an opening time.";
       if (!d.closeTime) e.closeTime = "Add a closing time.";
-      if (!d.maxGroupsPerNight.trim()) {
-        e.maxGroupsPerNight = "How many groups can you take a night?";
-      } else if (!isPositiveInt(d.maxGroupsPerNight)) {
-        e.maxGroupsPerNight = "Enter a whole number.";
+      if (d.openTime && d.closeTime && d.closeTime <= d.openTime) {
+        e.closeTime = "Closing time has to be after opening time.";
       }
-    } else if (d.bookingMode === "slots") {
-      const filled = d.slotStartTimes.filter((s) => s.trim());
-      if (filled.length === 0) e.slotStartTimes = "Add at least one start time.";
-      if (!d.slotLengthMinutes.trim()) {
-        e.slotLengthMinutes = "How long is each slot, in minutes?";
-      } else if (!isPositiveInt(d.slotLengthMinutes)) {
-        e.slotLengthMinutes = "Enter a whole number of minutes.";
+
+      if (d.bookingMode === "hours") {
+        if (!d.maxGroupsPerNight.trim()) {
+          e.maxGroupsPerNight = "How many groups can you take a night?";
+        } else if (!isPositiveInt(d.maxGroupsPerNight)) {
+          e.maxGroupsPerNight = "Enter a whole number.";
+        }
+      } else if (d.bookingMode === "slots") {
+        const filled = d.slotStartTimes.filter((s) => s.trim());
+        if (filled.length === 0) e.slotStartTimes = "Add at least one start time.";
       }
     }
   }

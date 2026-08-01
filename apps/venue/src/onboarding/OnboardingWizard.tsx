@@ -9,6 +9,7 @@ import { AvailabilityStep } from "./steps/AvailabilityStep.js";
 import { AllSetStep } from "./steps/AllSetStep.js";
 import { StripeConnectStub } from "./steps/StripeConnectStub.js";
 import { useOnboardingDraft } from "./useOnboardingDraft.js";
+import { submitOnboarding } from "./submitOnboarding.js";
 import { STEP_KEYS } from "./types.js";
 import { validateStep } from "./validation.js";
 
@@ -32,6 +33,7 @@ export function OnboardingWizard() {
     useOnboardingDraft();
   const [showErrors, setShowErrors] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [showPayouts, setShowPayouts] = useState(false);
   const [resumeDismissed, setResumeDismissed] = useState(false);
   const operatorVenue = useMemo(detectOperatorVenue, []);
@@ -73,15 +75,28 @@ export function OnboardingWizard() {
     if (stepIndex > WELCOME) goTo(stepIndex - 1);
   }
 
-  // Stub for the transactional draft -> canonical promotion. A real build posts
-  // the draft and creates venue + offering + availability rows atomically.
-  function submit() {
+  // Draft -> canonical promotion, one transaction (venues + offerings +
+  // availability_hours). Guarded against double-submit on the client as well as
+  // in the RPC: the button is disabled while in flight, and the RPC rejects a
+  // second venue for the same account with 23505.
+  async function submit() {
+    if (submitting) return;
     setSubmitting(true);
-    window.setTimeout(() => {
-      setSubmitting(false);
+    setSubmitError(null);
+
+    const result = await submitOnboarding(draft);
+    setSubmitting(false);
+
+    // "Already exists" means the venue is set up, not that setup failed --
+    // typically a resumed localStorage draft replayed after a successful
+    // submit. Advancing is the honest outcome; showing an error would tell the
+    // owner their work was lost when it was not.
+    if (result.ok || result.alreadyExists) {
       setShowErrors(false);
       setStepIndex(ALL_SET);
-    }, 600);
+      return;
+    }
+    setSubmitError(result.message);
   }
 
   function startOver() {
@@ -174,14 +189,24 @@ export function OnboardingWizard() {
       ) : null}
 
       {stepIndex === 4 ? (
-        <AvailabilityStep
-          draft={draft}
-          update={update}
-          errors={errors}
-          onNext={handleNext}
-          onBack={handleBack}
-          submitting={submitting}
-        />
+        <>
+          <AvailabilityStep
+            draft={draft}
+            update={update}
+            errors={errors}
+            onNext={handleNext}
+            onBack={handleBack}
+            submitting={submitting}
+          />
+          {submitError ? (
+            <p
+              role="alert"
+              className="mt-4 rounded-md border border-error/40 bg-error/10 p-3 text-sm font-medium text-ink"
+            >
+              {submitError}
+            </p>
+          ) : null}
+        </>
       ) : null}
     </Page>
   );

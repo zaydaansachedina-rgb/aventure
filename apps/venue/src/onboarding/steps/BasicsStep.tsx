@@ -1,7 +1,7 @@
 import { StepShell } from "../components/StepShell.js";
 import { Field } from "../components/Field.js";
 import { SelectField } from "../components/SelectField.js";
-import { VENUE_TYPE_OPTIONS, type OnboardingDraft } from "../types.js";
+import { VENUE_TYPE_OPTIONS, needsVenueTypeOther, type OnboardingDraft } from "../types.js";
 import type { Errors } from "../validation.js";
 
 interface BasicsStepProps {
@@ -29,11 +29,20 @@ export function BasicsStep({ draft, update, errors, onNext, onBack }: BasicsStep
       />
       <SelectField
         label="What kind of place is this?"
-        value={draft.venueType}
-        onChange={(v) => update({ venueType: v as OnboardingDraft["venueType"] })}
-        options={VENUE_TYPE_OPTIONS}
-        error={errors.venueType}
+        value={draft.venueTypeId}
+        onChange={(v) => update({ venueTypeId: v })}
+        options={VENUE_TYPE_OPTIONS.map((o) => ({ value: o.id, label: o.label }))}
+        error={errors.venueTypeId}
       />
+      {needsVenueTypeOther(draft) ? (
+        <Field
+          label="What kind of place is it?"
+          hint="A few words is plenty, like indoor karting or a pottery studio."
+          value={draft.venueTypeOther}
+          onChange={(e) => update({ venueTypeOther: e.target.value })}
+          error={errors.venueTypeOther}
+        />
+      ) : null}
       <Field
         label="Address"
         value={draft.address}

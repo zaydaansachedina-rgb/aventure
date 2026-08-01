@@ -2,21 +2,36 @@
 // venue_onboarding_draft row in the backend (not yet wired). Domain types in
 // @aventure/shared describe the canonical records this promotes to on submit.
 
-export type VenueType =
-  | "escape_room"
-  | "axe_throwing"
-  | "climbing"
-  | "arcade"
-  | "event_organizer"
-  | "other";
+// Canonical, not local. This used to be a hand-written union that had drifted
+// from the database: "climbing" and "event_organizer" are not members of the
+// public.venue_type enum (20260626120000_enums.sql), so picking either of them
+// failed the insert with 22P02, and "bouldering_gym" -- which the enum does
+// have, and the seed uses -- was unreachable from the wizard.
+import type { VenueType } from "@aventure/shared";
 
-export const VENUE_TYPE_OPTIONS: { value: VenueType; label: string }[] = [
-  { value: "escape_room", label: "Escape room" },
-  { value: "axe_throwing", label: "Axe throwing" },
-  { value: "climbing", label: "Climbing or bouldering" },
-  { value: "arcade", label: "Arcade or games" },
-  { value: "event_organizer", label: "Event or experience organizer" },
-  { value: "other", label: "Something else" },
+export type { VenueType };
+
+// The label a venue owner recognises is not always the enum member. Options
+// that carry `otherLabel` resolve to 'other' plus a prefilled venue_type_other,
+// which satisfies the venue_type_other_present CHECK without making the owner
+// type their own category out.
+export const VENUE_TYPE_OPTIONS: {
+  id: string;
+  value: VenueType;
+  label: string;
+  otherLabel?: string;
+}[] = [
+  { id: "escape_room", value: "escape_room", label: "Escape room" },
+  { id: "axe_throwing", value: "axe_throwing", label: "Axe throwing" },
+  { id: "bouldering_gym", value: "bouldering_gym", label: "Climbing or bouldering" },
+  { id: "arcade", value: "arcade", label: "Arcade or games" },
+  {
+    id: "event_organizer",
+    value: "other",
+    label: "Event or experience organizer",
+    otherLabel: "Event or experience organizer",
+  },
+  { id: "other", value: "other", label: "Something else" },
 ];
 
 export type BookingMode = "hours" | "slots";
@@ -33,10 +48,17 @@ export const DAYS: { key: DayKey; label: string }[] = [
   { key: "sun", label: "Sun" },
 ];
 
+// 0 = Monday .. 6 = Sunday, matching availability_hours.day_of_week
+// (20260626120300_availability.sql) and the V3 row order.
+export const DAY_OF_WEEK: Record<DayKey, number> = {
+  mon: 0, tue: 1, wed: 2, thu: 3, fri: 4, sat: 5, sun: 6,
+};
+
 export interface OnboardingDraft {
   // Step 1 - basics (V1)
   venueName: string;
-  venueType: VenueType | "";
+  venueTypeId: string; // id from VENUE_TYPE_OPTIONS, not the enum value
+  venueTypeOther: string; // free text, required when the resolved type is 'other'
   address: string;
   contactName: string;
   contactIdentifier: string; // email or mobile, keys the account + resume link
@@ -49,19 +71,42 @@ export interface OnboardingDraft {
   offeringName: string;
   groupPrice: string; // kept as string in the form, validated as currency
   capacity: string; // integer as string in the form
+  durationMinutes: string; // offerings.duration_minutes is NOT NULL
 
   // Step 4 - availability (V4)
   bookingMode: BookingMode | "";
-  openTime: string; // hours mode
-  closeTime: string; // hours mode
-  maxGroupsPerNight: string; // hours mode
+  openDays: DayKey[]; // a day with no entry is closed (no availability_hours row)
+  openTime: string;
+  closeTime: string;
+  maxGroupsPerNight: string; // hours mode -> venues.max_groups_per_day
   slotStartTimes: string[]; // slots mode
-  slotLengthMinutes: string; // slots mode
+}
+
+// Resolve the picked option back to the enum value plus its free-text partner.
+export function resolveVenueType(d: OnboardingDraft): {
+  venueType: VenueType | "";
+  venueTypeOther: string | null;
+} {
+  const opt = VENUE_TYPE_OPTIONS.find((o) => o.id === d.venueTypeId);
+  if (!opt) return { venueType: "", venueTypeOther: null };
+  if (opt.value !== "other") return { venueType: opt.value, venueTypeOther: null };
+  return {
+    venueType: "other",
+    venueTypeOther: (opt.otherLabel ?? d.venueTypeOther).trim() || null,
+  };
+}
+
+// True when the picked option resolves to 'other' AND has no prefilled label,
+// i.e. the owner has to say what they are.
+export function needsVenueTypeOther(d: OnboardingDraft): boolean {
+  const opt = VENUE_TYPE_OPTIONS.find((o) => o.id === d.venueTypeId);
+  return !!opt && opt.value === "other" && !opt.otherLabel;
 }
 
 export const EMPTY_DRAFT: OnboardingDraft = {
   venueName: "",
-  venueType: "",
+  venueTypeId: "",
+  venueTypeOther: "",
   address: "",
   contactName: "",
   contactIdentifier: "",
@@ -70,12 +115,14 @@ export const EMPTY_DRAFT: OnboardingDraft = {
   offeringName: "",
   groupPrice: "",
   capacity: "",
+  durationMinutes: "",
   bookingMode: "",
+  // Most venues open most days; deselecting is fewer clicks than selecting.
+  openDays: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
   openTime: "",
   closeTime: "",
   maxGroupsPerNight: "",
   slotStartTimes: [""],
-  slotLengthMinutes: "",
 };
 
 // The four numbered wizard steps (welcome and all-set are bookends).

@@ -2,7 +2,7 @@ import { Button } from "@aventure/shared/design";
 import { StepShell } from "../components/StepShell.js";
 import { Field } from "../components/Field.js";
 import { ChoiceCard } from "../components/ChoiceCard.js";
-import type { OnboardingDraft } from "../types.js";
+import { DAYS, type OnboardingDraft } from "../types.js";
 import type { Errors } from "../validation.js";
 
 interface AvailabilityStepProps {
@@ -64,8 +64,47 @@ export function AvailabilityStep({
         ) : null}
       </div>
 
-      {draft.bookingMode === "hours" ? (
+      {draft.bookingMode ? (
         <div className="flex flex-col gap-5 border-t border-divider pt-5">
+          {/* Days and hours apply to both modes: availability_hours is the
+              baseline the matcher books against, and fixed slots sit inside it.
+              A day left off simply has no row, which is how "closed" is stored. */}
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium text-ink">Days you are open</span>
+            <div className="flex flex-wrap gap-2">
+              {DAYS.map(({ key, label }) => {
+                const on = draft.openDays.includes(key);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() =>
+                      update({
+                        openDays: on
+                          ? draft.openDays.filter((d) => d !== key)
+                          : [...draft.openDays, key],
+                      })
+                    }
+                    className={[
+                      "h-11 min-w-[3.25rem] rounded-md border px-3 text-sm font-medium",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                      "focus-visible:ring-offset-1 focus-visible:ring-offset-cream",
+                      on
+                        ? "border-primary bg-primary text-ink"
+                        : "border-divider bg-card text-muted-dark hover:border-muted-dark",
+                    ].join(" ")}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            {errors.openDays ? (
+              <p className="text-sm font-medium text-error">{errors.openDays}</p>
+            ) : null}
+          </div>
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field
               label="Opening time"
@@ -82,13 +121,16 @@ export function AvailabilityStep({
               error={errors.closeTime}
             />
           </div>
-          <Field
-            label="Most groups in a night"
-            inputMode="numeric"
-            value={draft.maxGroupsPerNight}
-            onChange={(e) => update({ maxGroupsPerNight: e.target.value })}
-            error={errors.maxGroupsPerNight}
-          />
+
+          {draft.bookingMode === "hours" ? (
+            <Field
+              label="Most groups in a night"
+              inputMode="numeric"
+              value={draft.maxGroupsPerNight}
+              onChange={(e) => update({ maxGroupsPerNight: e.target.value })}
+              error={errors.maxGroupsPerNight}
+            />
+          ) : null}
         </div>
       ) : null}
 
@@ -127,13 +169,14 @@ export function AvailabilityStep({
               </Button>
             </div>
           </div>
-          <Field
-            label="How long is each slot? (minutes)"
-            inputMode="numeric"
-            value={draft.slotLengthMinutes}
-            onChange={(e) => update({ slotLengthMinutes: e.target.value })}
-            error={errors.slotLengthMinutes}
-          />
+          {/* Slot length is the offering's duration, captured on the previous
+              step. Asking twice invites two different answers for one column. */}
+          {draft.durationMinutes ? (
+            <p className="rounded-md bg-cream px-3 py-2 text-sm text-muted-dark">
+              Each slot runs {draft.durationMinutes} minutes, from what you set on
+              the last step.
+            </p>
+          ) : null}
         </div>
       ) : null}
     </StepShell>
