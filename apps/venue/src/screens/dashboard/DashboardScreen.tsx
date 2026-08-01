@@ -33,7 +33,14 @@ function greetingWord(hour: number): string {
 export function DashboardScreen() {
   const venue = useAsync(getVenue, []);
   const kpis = useAsync(getDashboardKpis, []);
-  const bookings = useAsync(getTodaysBookings, []);
+  // "Today" is the venue's today, not the browser's. Held until the venue row
+  // supplies its timezone so a venue whose day rolls over at a different hour
+  // than this browser does not see yesterday's schedule.
+  const tz = venue.data?.timezone;
+  const bookings = useAsync(
+    () => (tz ? getTodaysBookings(tz) : Promise.resolve([])),
+    [tz],
+  );
   const weekBookings = useAsync(getUpcomingBookings, []);
   const availability = useAsync(getAvailability, []);
   const request = useAsync(getLiveRequest, []);
@@ -86,11 +93,26 @@ export function DashboardScreen() {
       {/* KPI strip */}
       <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Kpi label="Bookings today" value={kpis.data ? String(kpis.data.bookingsToday) : "—"} />
+        {/* Groups against the number the owner entered at onboarding, not a
+            percentage against a stand-in. The previous version divided seats by
+            a hardcoded 60; an owner who knows their own capacity spots that in
+            seconds and stops trusting the rest of the strip. When capacity was
+            never captured, say so rather than inventing a denominator. */}
         <Kpi
-          label="Occupancy"
-          value={kpis.data ? `${kpis.data.occupancyPct}%` : "—"}
+          label="Groups today"
+          value={
+            kpis.data
+              ? kpis.data.groupsCapacity
+                ? `${kpis.data.bookingsToday} of ${kpis.data.groupsCapacity}`
+                : String(kpis.data.bookingsToday)
+              : "—"
+          }
           caption={
-            kpis.data ? `${kpis.data.seatsBookedToday} of ${kpis.data.dailyCapacity} seats filled` : undefined
+            kpis.data
+              ? kpis.data.groupsCapacity
+                ? `${kpis.data.seatsBookedToday} guests booked`
+                : "Add your daily capacity in settings"
+              : undefined
           }
         />
         <Kpi

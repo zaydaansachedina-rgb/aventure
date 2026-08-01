@@ -1,12 +1,20 @@
 // ============================================================================
 // Venue data layer.
 //
-// View models composed from the @aventure/shared domain types, plus a mock
-// implementation seeded with the same story as supabase/seed.sql (The Vault).
+// View models composed from the @aventure/shared domain types, backed by real
+// Supabase queries.
 //
-// Every screen reads through the async functions at the bottom. To go live,
-// replace the mock bodies with Supabase queries (@supabase/supabase-js) that
-// return the same shapes — nothing in the screens changes.
+// The view-model shapes below are the seam, and they survived the swap from
+// mock to live intact. What did NOT survive was the claim in the old header
+// that "nothing in the screens changes": mocks resolved instantly, never
+// failed, and never returned nothing, so every screen was written as
+// loading-then-data with no third branch. Real queries have latency, failure,
+// and legitimately empty results, and those are different states with
+// different copy.
+//
+// Anything reachable without a session lives in doorbell.ts, not here.
+// Everything in this file reads through the owner's session and is scoped by
+// RLS to their own venue.
 // ============================================================================
 
 import type {
@@ -16,6 +24,7 @@ import type {
   StripeAccountStatus,
   VenueType,
 } from "@aventure/shared";
+import { supabase } from "../lib/supabase.js";
 
 // ---- View models -----------------------------------------------------------
 
@@ -30,15 +39,21 @@ export interface VenueSummary {
   isFounding: boolean;
   commissionRate: number;
   acceptingBookings: boolean;
+  /** Null when onboarding never captured it. Render unavailable, never a guess. */
+  maxGroupsPerDay: number | null;
 }
 
 export interface DashboardKpis {
   bookingsToday: number;
-  occupancyPct: number; // booked capacity vs. open capacity today
   seatsBookedToday: number;
-  dailyCapacity: number;
-  revenuePendingCents: number; // confirmed-but-not-yet-paid-out
+  // Groups, not seats, and nullable. The mock reported an occupancy percentage
+  // computed against a hardcoded 60; there is no seat-capacity column, and an
+  // owner who knows their own capacity would spot the invented denominator at
+  // a glance. This is the number they typed at onboarding, or null.
+  groupsCapacity: number | null;
+  revenuePendingCents: number; // confirmed or arrived, not yet released
   noShowsThisWeek: number;
+  pendingRequests: number;
 }
 
 export interface BookingSummary {
@@ -87,6 +102,11 @@ export interface BookingDetail extends BookingSummary {
 }
 
 export interface AvailabilityRange {
+  // availability_hours allows several rows per day (split shifts are the
+  // documented reason for the shape). Without an id, consumers .find() the
+  // first match and silently drop the rest, and an editor can never write back
+  // to a specific row.
+  id: string;
   dayOfWeek: number; // 0 = Monday ... 6 = Sunday
   opensAt: string; // "11:00"
   closesAt: string; // "23:00"
@@ -120,234 +140,281 @@ export interface EarningsSummary {
   payouts: PayoutView[];
 }
 
-// ---- Mock data (mirrors supabase/seed.sql: The Vault) -----------------------
+// ---- Live queries ------------------------------------------------------------
 
-// Build an ISO timestamp at a venue-local (America/New_York, EDT -04) wall-clock
-// time, `dayOffset` days from today, so the dashboard always has live "today" data.
-function nyAt(dayOffset: number, hour: number, minute = 0): string {
-  const d = new Date();
-  d.setDate(d.getDate() + dayOffset);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  const hh = String(hour).padStart(2, "0");
-  const mm = String(minute).padStart(2, "0");
-  return `${y}-${m}-${day}T${hh}:${mm}:00-04:00`;
-}
+// Columns are listed explicitly rather than with "*". 20260731000000 revoked
+// blanket SELECT on bookings and granted a column list, so "*" would request
+// columns this role cannot read and fail the whole query.
+const BOOKING_COLUMNS =
+  "id, status, starts_at, ends_at, arrival_at, party_size, crew_leader_name, " +
+  "amount_cents, payout_amount_cents, confirmation_reference, request_expires_at, " +
+  "offerings(name)";
 
-const VENUE: VenueSummary = {
-  id: "ven-vault",
-  name: "The Vault",
-  venueType: "escape_room",
-  contactName: "Dana Cole",
-  doorbellPhone: "+1 (212) 555-0148",
-  city: "Brooklyn",
-  timezone: "America/New_York",
-  isFounding: true,
-  commissionRate: 0,
-  acceptingBookings: true,
+// The states a venue is actually working against. declined and expired never
+// happened for them and cancelled was called off upstream. Leaving those in is
+// how a declined booking gets rendered with a green "Confirmed" pill.
+const ACTIVE_STATUSES = ["pending", "confirmed", "arrived", "completed"];
+
+type VenueRow = {
+  id: string;
+  name: string;
+  venue_type: VenueType;
+  contact_name: string;
+  doorbell_phone: string;
+  city: string | null;
+  timezone: string;
+  is_founding: boolean;
+  commission_rate: number | string;
+  accepting_bookings: boolean;
+  max_groups_per_day: number | null;
 };
 
-const OFFERINGS: OfferingView[] = [
-  { id: "off-lost-vault", name: "The Lost Vault", groupPriceCents: 9000, capacity: 6, durationMinutes: 60, isActive: true },
-  { id: "off-prison-break", name: "Prison Break", groupPriceCents: 8000, capacity: 8, durationMinutes: 60, isActive: true },
-  { id: "off-tomb", name: "Escape the Tomb", groupPriceCents: 11000, capacity: 6, durationMinutes: 75, isActive: true },
-];
-
-const AVAILABILITY: AvailabilityRange[] = [0, 1, 2, 3, 4, 5, 6].map((d) => ({
-  dayOfWeek: d,
-  opensAt: "11:00",
-  closesAt: "23:00",
-}));
-
-// Confirmed/completed bookings used across dashboard, calendar, detail.
-const BOOKINGS: BookingDetail[] = [
-  {
-    id: "bk-today-1", status: "confirmed", offeringName: "The Lost Vault",
-    startsAt: nyAt(0, 13, 0), endsAt: nyAt(0, 14, 0), arrivalAt: nyAt(0, 12, 45),
-    partySize: 4, crewLeaderName: "Marcus T.", amountCents: 9000, payoutAmountCents: 9000,
-    confirmationReference: "AVN-7K2Q",
-    roster: [
-      { displayName: "Marcus T.", isLeader: true, avatarColor: "#E2693E" },
-      { displayName: "Maya R.", isLeader: false, avatarColor: "#2D6A4F" },
-      { displayName: "Theo K.", isLeader: false, avatarColor: "#3D8060" },
-      { displayName: "Guest", isLeader: false, avatarColor: "#7A6E68" },
-    ],
-    notes: [
-      { type: "accessibility", body: "One guest uses a wheelchair, so step-free entry is needed." },
-      { type: "occasion", body: "Birthday celebration for Maya." },
-    ],
-  },
-  {
-    id: "bk-today-2", status: "confirmed", offeringName: "Prison Break",
-    startsAt: nyAt(0, 15, 30), endsAt: nyAt(0, 16, 30), arrivalAt: nyAt(0, 15, 15),
-    partySize: 6, crewLeaderName: "Priya N.", amountCents: 8000, payoutAmountCents: 8000,
-    confirmationReference: "AVN-5T1B",
-    roster: [{ displayName: "Priya N.", isLeader: true, avatarColor: "#2D6A4F" }],
-    notes: [],
-  },
-  {
-    id: "bk-today-3", status: "confirmed", offeringName: "Escape the Tomb",
-    startsAt: nyAt(0, 19, 0), endsAt: nyAt(0, 20, 15), arrivalAt: nyAt(0, 18, 45),
-    partySize: 5, crewLeaderName: "Jordan W.", amountCents: 11000, payoutAmountCents: 11000,
-    confirmationReference: "AVN-9P4C",
-    roster: [{ displayName: "Jordan W.", isLeader: true, avatarColor: "#E2693E" }],
-    notes: [{ type: "dietary", body: "Nut allergy in the group, so no shared snacks." }],
-  },
-  {
-    id: "bk-tomorrow-1", status: "confirmed", offeringName: "The Lost Vault",
-    startsAt: nyAt(1, 18, 0), endsAt: nyAt(1, 19, 0), arrivalAt: nyAt(1, 17, 45),
-    partySize: 4, crewLeaderName: "Sam D.", amountCents: 9000, payoutAmountCents: 9000,
-    confirmationReference: "AVN-2H6K", roster: [], notes: [],
-  },
-  {
-    id: "bk-wed-1", status: "confirmed", offeringName: "Prison Break",
-    startsAt: nyAt(3, 20, 0), endsAt: nyAt(3, 21, 0), arrivalAt: nyAt(3, 19, 45),
-    partySize: 7, crewLeaderName: "Alex F.", amountCents: 8000, payoutAmountCents: 8000,
-    confirmationReference: "AVN-8L3M", roster: [], notes: [],
-  },
-  {
-    id: "bk-done-1", status: "completed", offeringName: "Prison Break",
-    startsAt: nyAt(-1, 18, 0), endsAt: nyAt(-1, 19, 0), arrivalAt: nyAt(-1, 17, 45),
-    partySize: 8, crewLeaderName: "Marcus T.", amountCents: 8000, payoutAmountCents: 8000,
-    confirmationReference: "AVN-3M8P", roster: [], notes: [],
-  },
-];
-
-// The live doorbell request (V7).
-const REQUEST: BookingRequest = {
-  id: "req-live-1",
-  offeringName: "The Lost Vault",
-  startsAt: nyAt(2, 19, 0),
-  endsAt: nyAt(2, 20, 0),
-  partySize: 4,
-  crewLeaderName: "Marcus T.",
-  amountCents: 9000,
-  payoutAmountCents: 9000,
-  requestExpiresAt: nyAt(1, 9, 0), // 9am tomorrow — the >=48h tier
-  notes: [
-    { type: "accessibility", body: "One guest uses a wheelchair, so step-free entry is needed." },
-    { type: "occasion", body: "Birthday celebration for Maya." },
-  ],
+type BookingRow = {
+  id: string;
+  status: BookingStatus;
+  starts_at: string;
+  ends_at: string | null;
+  arrival_at: string | null;
+  party_size: number;
+  crew_leader_name: string;
+  amount_cents: number;
+  payout_amount_cents: number;
+  confirmation_reference: string | null;
+  request_expires_at: string | null;
+  offerings: { name: string } | { name: string }[] | null;
 };
 
-const PAYOUTS: PayoutView[] = [
-  { id: "po-1", amountCents: 8000, status: "paid", initiatedAt: nyAt(-1, 19, 5), paidAt: nyAt(1, 11, 0), arrivesAt: nyAt(1, 0, 0), bookingReference: "AVN-3M8P" },
-  { id: "po-2", amountCents: 9000, status: "pending", initiatedAt: nyAt(0, 14, 5), paidAt: null, arrivesAt: null, bookingReference: "AVN-7K2Q" },
-];
-
-const STRIPE_STATUS: StripeAccountStatus = "connected";
-const PAYOUTS_ENABLED = true;
-
-// ---- Async accessors (the Supabase swap point) ------------------------------
-
-const ok = <T>(v: T): Promise<T> => Promise.resolve(v);
-
-function isSameVenueDay(iso: string, dayOffset = 0): boolean {
-  const target = new Date();
-  target.setDate(target.getDate() + dayOffset);
-  const fmt = (d: Date) => d.toLocaleDateString("en-US", { timeZone: VENUE.timezone });
-  return fmt(new Date(iso)) === fmt(target);
+// PostgREST returns an embedded to-one relation as an object, though some
+// client versions type it as an array. Normalising here keeps that detail out
+// of six screens.
+function offeringName(row: BookingRow): string {
+  const o = row.offerings;
+  if (!o) return "Booking";
+  return Array.isArray(o) ? (o[0]?.name ?? "Booking") : o.name;
 }
 
-const VENUE_TZ_DATE = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-US", { timeZone: "America/New_York" });
-
-export function getVenue(): Promise<VenueSummary> {
-  return ok(VENUE);
-}
-
-export function getDashboardKpis(): Promise<DashboardKpis> {
-  const today = BOOKINGS.filter((b) => isSameVenueDay(b.startsAt) && b.status === "confirmed");
-  const seatsBooked = today.reduce((n, b) => n + b.partySize, 0);
-  const dailyCapacity = 60; // rough open-capacity proxy for occupancy
-  const revenuePending = BOOKINGS
-    .filter((b) => b.status === "confirmed")
-    .reduce((n, b) => n + b.payoutAmountCents, 0);
-  return ok({
-    bookingsToday: today.length,
-    occupancyPct: Math.round((seatsBooked / dailyCapacity) * 100),
-    seatsBookedToday: seatsBooked,
-    dailyCapacity,
-    revenuePendingCents: revenuePending,
-    noShowsThisWeek: 0,
-  });
-}
-
-export function getTodaysBookings(): Promise<BookingSummary[]> {
-  return ok(
-    BOOKINGS.filter((b) => isSameVenueDay(b.startsAt) && b.status !== "cancelled")
-      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-      .map(toSummary),
-  );
-}
-
-// The live doorbell request, shaped like a booking so it can be placed on the
-// week grid (as a "pending" slot) alongside confirmed bookings — the venue
-// owner needs to see where it would sit before deciding to accept it.
-function requestAsSummary(r: BookingRequest): BookingSummary {
+function toSummary(row: BookingRow): BookingSummary {
   return {
-    id: r.id,
-    status: "pending",
-    offeringName: r.offeringName,
-    startsAt: r.startsAt,
-    endsAt: r.endsAt,
-    partySize: r.partySize,
-    crewLeaderName: r.crewLeaderName,
-    amountCents: r.amountCents,
-    payoutAmountCents: r.payoutAmountCents,
-    confirmationReference: null,
+    id: row.id,
+    status: row.status,
+    offeringName: offeringName(row),
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+    partySize: row.party_size,
+    crewLeaderName: row.crew_leader_name,
+    amountCents: row.amount_cents,
+    payoutAmountCents: row.payout_amount_cents,
+    confirmationReference: row.confirmation_reference,
   };
 }
 
-export function getUpcomingBookings(): Promise<BookingSummary[]> {
-  const now = Date.now();
-  const confirmed = BOOKINGS.filter((b) => new Date(b.startsAt).getTime() >= now - 12 * 3600_000).map(
-    toSummary,
-  );
-  const withRequest = REQUEST ? [...confirmed, requestAsSummary(REQUEST)] : confirmed;
-  return ok(withRequest.sort((a, b) => a.startsAt.localeCompare(b.startsAt)));
+export async function getVenue(): Promise<VenueSummary | null> {
+  // maybeSingle, not single: an owner who signed up but has not finished
+  // onboarding legitimately has no row, and single() reports that as a PGRST116
+  // error rather than null. The route guard depends on telling those apart.
+  const { data, error } = await supabase
+    .from("venues")
+    .select(
+      "id, name, venue_type, contact_name, doorbell_phone, city, timezone, " +
+        "is_founding, commission_rate, accepting_bookings, max_groups_per_day",
+    )
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+
+  // Cast because the client has no generated Database types yet, so a string
+  // select() cannot be inferred. Generating them (supabase gen types
+  // typescript) would delete every cast in this file and check the mappers
+  // against the real schema, which is where the column-name bugs hide. Logged
+  // as follow-up rather than done here.
+  const v = data as unknown as VenueRow;
+
+  return {
+    id: v.id,
+    name: v.name,
+    venueType: v.venue_type,
+    contactName: v.contact_name,
+    doorbellPhone: v.doorbell_phone,
+    // Nullable in the schema, but the settings form binds it to a controlled
+    // input and null would flip that input to uncontrolled mid-render.
+    city: v.city ?? "",
+    timezone: v.timezone,
+    isFounding: v.is_founding,
+    commissionRate: Number(v.commission_rate),
+    acceptingBookings: v.accepting_bookings,
+    maxGroupsPerDay: v.max_groups_per_day,
+  };
 }
 
-export function getBooking(id: string): Promise<BookingDetail | null> {
-  return ok(BOOKINGS.find((b) => b.id === id) ?? null);
+export async function getDashboardKpis(): Promise<DashboardKpis | null> {
+  // A function rather than an aggregate query: PostgREST aggregates are gated
+  // behind a server setting, and the day and week boundaries have to be
+  // computed in the venue's own timezone.
+  const { data, error } = await supabase.rpc("venue_dashboard_kpis").maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+
+  const row = data as Record<string, number | null>;
+  return {
+    bookingsToday: row.bookings_today ?? 0,
+    seatsBookedToday: row.seats_booked_today ?? 0,
+    groupsCapacity: row.groups_capacity ?? null,
+    revenuePendingCents: Number(row.revenue_pending_cents ?? 0),
+    noShowsThisWeek: row.no_shows_this_week ?? 0,
+    pendingRequests: row.pending_requests ?? 0,
+  };
 }
 
-export function getLiveRequest(): Promise<BookingRequest | null> {
-  return ok(REQUEST);
-}
-
-export function getAvailability(): Promise<AvailabilityRange[]> {
-  return ok(AVAILABILITY);
-}
-
-export function getOfferings(): Promise<OfferingView[]> {
-  return ok(OFFERINGS.filter((o) => o.isActive));
-}
-
-export function getEarnings(): Promise<EarningsSummary> {
-  const paid = PAYOUTS.filter((p) => p.status === "paid").reduce((n, p) => n + p.amountCents, 0);
-  const pending = PAYOUTS.filter((p) => p.status === "pending" || p.status === "in_transit").reduce((n, p) => n + p.amountCents, 0);
+/** Venue-local midnight boundaries for the day N days from today. */
+function venueDayBounds(timezone: string, dayOffset = 0): [string, string] {
   const now = new Date();
-  const thisMonth = PAYOUTS
-    .filter((p) => {
-      const d = new Date(p.initiatedAt);
-      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-    })
-    .reduce((n, p) => n + p.amountCents, 0);
-  return ok({
-    stripeStatus: STRIPE_STATUS,
-    payoutsEnabled: PAYOUTS_ENABLED,
-    paidTotalCents: paid,
-    pendingTotalCents: pending,
-    thisMonthTotalCents: thisMonth,
-    payouts: [...PAYOUTS].sort((a, b) => b.initiatedAt.localeCompare(a.initiatedAt)),
-  });
+  const local = new Date(now.toLocaleString("en-US", { timeZone: timezone }));
+  local.setDate(local.getDate() + dayOffset);
+  local.setHours(0, 0, 0, 0);
+  const start = new Date(local);
+  const end = new Date(local);
+  end.setDate(end.getDate() + 1);
+  return [start.toISOString(), end.toISOString()];
 }
 
-function toSummary(b: BookingDetail): BookingSummary {
-  const { roster: _r, notes: _n, arrivalAt: _a, ...rest } = b;
-  return rest;
+export async function getTodaysBookings(timezone: string): Promise<BookingSummary[]> {
+  const [from, to] = venueDayBounds(timezone, 0);
+  const { data, error } = await supabase
+    .from("bookings")
+    .select(BOOKING_COLUMNS)
+    .gte("starts_at", from)
+    .lt("starts_at", to)
+    .in("status", ACTIVE_STATUSES)
+    .order("starts_at", { ascending: true });
+
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as unknown as BookingRow[]).map(toSummary);
 }
 
-export { VENUE_TZ_DATE };
+export async function getUpcomingBookings(): Promise<BookingSummary[]> {
+  // A pending booking IS a bookings row, so this one query already contains it.
+  // The mock had to synthesise it from a separate object and splice it in;
+  // porting that would have yielded the same id twice and duplicate React keys
+  // on the week grid.
+  const from = new Date(Date.now() - 12 * 3600_000).toISOString();
+  const { data, error } = await supabase
+    .from("bookings")
+    .select(BOOKING_COLUMNS)
+    .gte("starts_at", from)
+    .in("status", ACTIVE_STATUSES)
+    .order("starts_at", { ascending: true });
+
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as unknown as BookingRow[]).map(toSummary);
+}
+
+export async function getBooking(id: string): Promise<BookingDetail | null> {
+  const { data, error } = await supabase
+    .from("bookings")
+    .select(
+      BOOKING_COLUMNS +
+        ", booking_notes(type, body)" +
+        ", booking_roster(display_name, is_leader, avatar_color, sort_order)",
+    )
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+
+  const row = data as unknown as BookingRow & {
+    booking_notes: BookingNoteView[] | null;
+    booking_roster:
+      | {
+          display_name: string;
+          is_leader: boolean;
+          avatar_color: string | null;
+          sort_order: number;
+        }[]
+      | null;
+  };
+
+  return {
+    ...toSummary(row),
+    arrivalAt: row.arrival_at,
+    notes: row.booking_notes ?? [],
+    roster: (row.booking_roster ?? [])
+      .slice()
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((m) => ({
+        displayName: m.display_name,
+        isLeader: m.is_leader,
+        avatarColor: m.avatar_color,
+      })),
+  };
+}
+
+/** The soonest still-open request, for the nav badge. */
+export async function getLiveRequest(): Promise<BookingSummary | null> {
+  const { data, error } = await supabase
+    .from("bookings")
+    .select(BOOKING_COLUMNS)
+    .eq("status", "pending")
+    .gt("request_expires_at", new Date().toISOString())
+    .order("request_expires_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  return data ? toSummary(data as unknown as BookingRow) : null;
+}
+
+export async function getAvailability(): Promise<AvailabilityRange[]> {
+  const { data, error } = await supabase
+    .from("availability_hours")
+    .select("id, day_of_week, opens_at, closes_at")
+    .order("day_of_week", { ascending: true })
+    .order("opens_at", { ascending: true });
+
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    dayOfWeek: r.day_of_week,
+    // Postgres serialises `time` as "11:00:00" but the view model and the
+    // <input type="time"> bindings expect "11:00". Without the trim, the
+    // settings form's dirty check fires on load with no user edit.
+    opensAt: String(r.opens_at).slice(0, 5),
+    closesAt: String(r.closes_at).slice(0, 5),
+  }));
+}
+
+export async function getOfferings(): Promise<OfferingView[]> {
+  const { data, error } = await supabase
+    .from("offerings")
+    .select("id, name, group_price_cents, capacity, duration_minutes, is_active")
+    .eq("is_active", true)
+    .order("sort_order", { ascending: true });
+
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((o) => ({
+    id: o.id,
+    name: o.name,
+    groupPriceCents: o.group_price_cents,
+    capacity: o.capacity,
+    durationMinutes: o.duration_minutes,
+    isActive: o.is_active,
+  }));
+}
+
+// getEarnings is deliberately NOT wired to live data yet.
+//
+// It maps to payouts + stripe_accounts, and there is no Stripe integration in
+// this repo: StripeConnectStub.tsx is a stub and no SDK is a dependency. A live
+// V9 would therefore read "payouts disabled, $0" permanently, on the exact
+// screen where the founding-venue pitch ("you pay nothing until we bring you a
+// paying group") is supposed to pay off. docs/venue-workflow.md already says
+// Stripe appears at the first real payout, not at onboarding. Returning null
+// lets the screen render its own not-yet state honestly. Wire this when there
+// is a payout to show.
+export async function getEarnings(): Promise<EarningsSummary | null> {
+  return null;
+}
+
