@@ -149,7 +149,7 @@ the header.
    properly means generating the header at build time from `VITE_SUPABASE_URL`, which
    needs a build script this change was not scoped to touch. Worth doing.
 2. **`style-src` includes `'unsafe-inline'`.** The app sets inline `style`
-   attributes in about a dozen components (`WeekGrid` computes its grid columns that
+   attributes in about a dozen places (`WeekGrid` computes its grid columns that
    way), and CSP cannot distinguish those from injected ones. Dropping `'unsafe-inline'`
    requires removing every inline style first. CSS injection is a much weaker vector
    than script injection, so this is the acceptable half of the tradeoff.
