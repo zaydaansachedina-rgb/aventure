@@ -1,0 +1,28 @@
+-- ============================================================================
+-- create_profile_on_signup: close the anon/authenticated EXECUTE grant
+--
+-- 20260723000000_auth_profiles_bootstrap.sql revoked EXECUTE from PUBLIC, which
+-- is sufficient in vanilla Postgres. It is not sufficient here. Supabase grants
+-- EXECUTE on public functions to anon and authenticated separately, so the
+-- function stayed callable as an RPC at /rest/v1/rpc/create_profile_on_signup
+-- by anyone holding the publishable key.
+--
+-- This repo has already learned this exact lesson once:
+-- 20260722234100_crew_leader_sync_grants.sql exists solely because the same
+-- REVOKE ... FROM PUBLIC on sync_crew_leader_membership left the anon and
+-- authenticated grants in place. Surfaced again here by the Supabase security
+-- advisor after the 2026-07-31 venue migrations landed.
+--
+-- create_profile_on_signup is a trigger function. It is SECURITY DEFINER
+-- specifically so it can write public.profiles past that table's RLS, and it
+-- is never meant to be invoked directly. Calling it outside a trigger context
+-- would fail on the missing NEW record rather than write anything, so this is
+-- attack-surface reduction rather than a live exploit, but a SECURITY DEFINER
+-- function that writes an RLS-protected table should not be reachable from the
+-- public API at all.
+--
+-- The trigger itself is unaffected: trigger execution does not consult the
+-- caller's EXECUTE privilege on the trigger function.
+-- ============================================================================
+
+revoke execute on function public.create_profile_on_signup() from public, anon, authenticated;
