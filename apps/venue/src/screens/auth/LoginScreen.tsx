@@ -56,11 +56,31 @@ export function LoginScreen() {
     try {
       const { error: sendError } = await supabase.auth.signInWithOtp({
         email: email.trim(),
-        options: { shouldCreateUser: true },
+        options: {
+          shouldCreateUser: true,
+          // Where the magic link in the email comes back to.
+          //
+          // Supabase's default email template sends a LINK, not just a code,
+          // and without this it builds that link from the project's Site URL.
+          // A default Site URL of http://localhost:3000 means the email works
+          // perfectly and then lands the venue on a page that does not exist.
+          //
+          // Using the current origin means the same build works on localhost,
+          // on a Vercel preview, and in production without a rebuild. The URL
+          // must still be on the Supabase redirect allow-list, otherwise
+          // Supabase silently falls back to Site URL.
+          emailRedirectTo: window.location.origin,
+        },
       });
       if (sendError) throw sendError;
       setStage("code");
-      setNotice(`We sent a code to ${email.trim()}. It expires in a few minutes.`);
+      // Names both routes in, because which one the email actually contains
+      // depends on the Supabase email template. The default template sends a
+      // link; a template using {{ .Token }} sends the six-digit code. Telling
+      // the venue about both means the screen is correct either way.
+      setNotice(
+        `Sent to ${email.trim()}. Tap the link in the email, or enter the code below. Both expire in a few minutes.`,
+      );
     } catch (e) {
       setError(mapAuthError(e).message);
     } finally {
@@ -107,7 +127,7 @@ export function LoginScreen() {
         </h1>
         <p className="mt-1.5 text-sm text-muted-dark">
           {stage === "email"
-            ? "We will email you a code. No password to remember."
+            ? "We will email you a sign-in link and a code. No password to remember."
             : notice}
         </p>
 
