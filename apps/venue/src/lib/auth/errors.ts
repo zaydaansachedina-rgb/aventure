@@ -42,7 +42,11 @@ export function mapAuthError(error: unknown): AuthFailure {
       case "over_request_rate_limit":
         return {
           kind: "rate_limited",
-          message: "Too many attempts. Wait a minute before trying again.",
+          // Not "a minute". Supabase's built-in email sender allows only a
+          // couple of messages per hour, so telling someone to wait a minute
+          // sends them straight back into the same wall. Name the real cause.
+          message:
+            "Email limit reached. Supabase's built-in sender allows only a few messages per hour. Wait about an hour, or set up custom SMTP to remove the limit.",
           code: error.code,
         };
       case "user_banned":

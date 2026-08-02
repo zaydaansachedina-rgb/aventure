@@ -150,12 +150,15 @@ export function LoginScreen() {
             />
           ) : (
             <Field
-              label="Six-digit code"
+              label="Sign-in code"
               // one-time-code lets iOS and Android offer the code from the
               // notification, which is most of the value of OTP on a phone.
               autoComplete="one-time-code"
               inputMode="numeric"
-              maxLength={6}
+              // NOT 6. Supabase's OTP length is a project setting, and this
+              // project issues 8 digits, so a maxLength of 6 silently truncated
+              // the code as it was typed and every attempt failed as invalid.
+              maxLength={10}
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
               autoFocus

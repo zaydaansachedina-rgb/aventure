@@ -33,3 +33,6 @@ Thumbs.db
 supabase/.branches/
 supabase/.temp/
 .gstack/
+
+.vercel
+.env*
