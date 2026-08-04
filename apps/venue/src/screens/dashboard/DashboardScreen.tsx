@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@aventure/shared/design";
 import { useAsync } from "../../lib/useAsync.js";
-import { formatDayLong, formatMoney, formatTime } from "../../lib/format.js";
+import { formatDayLong, formatMoney, formatTime, venueLocalHour } from "../../lib/format.js";
 import { Card } from "../../components/ui.js";
 import {
   getAvailability,
@@ -36,6 +36,10 @@ export function DashboardScreen() {
   // "Today" is the venue's today, not the browser's. Held until the venue row
   // supplies its timezone so a venue whose day rolls over at a different hour
   // than this browser does not see yesterday's schedule.
+  //
+  // The same tz is now handed to every clock on this screen. It is undefined for
+  // the frame before the venue row lands, which the formatters absorb via their
+  // fallback rather than rendering nothing.
   const tz = venue.data?.timezone;
   const bookings = useAsync(
     () => (tz ? getTodaysBookings(tz) : Promise.resolve([])),
@@ -51,16 +55,14 @@ export function DashboardScreen() {
     return () => clearInterval(id);
   }, []);
 
-  const week = useMemo(() => computeWeek(nowMs), [nowMs]);
-  const nowFrac = venueFractionalHour(new Date(nowMs));
+  const week = useMemo(() => computeWeek(nowMs, tz), [nowMs, tz]);
+  const nowFrac = venueFractionalHour(new Date(nowMs), tz);
   const hours = useMemo(() => seedHours(availability.data ?? []), [availability.data]);
 
   const today = new Date(nowMs).toISOString();
-  const localHour = Number(
-    new Intl.DateTimeFormat("en-US", { hour: "2-digit", hour12: false, timeZone: "America/New_York" }).format(
-      new Date(nowMs),
-    ),
-  );
+  // Good morning / afternoon / evening is the venue's hour, not the browser's:
+  // an owner checking in from another country is still opening their venue's day.
+  const localHour = venueLocalHour(today, tz);
   const firstName = venue.data?.contactName.split(" ")[0] ?? "";
 
   const todayTotalCents = (bookings.data ?? []).reduce((n, b) => n + b.amountCents, 0);
@@ -74,7 +76,7 @@ export function DashboardScreen() {
             {firstName ? `Good ${greetingWord(localHour)}, ${firstName}` : "Today"}
           </h1>
           <p className="mt-1 text-muted-dark">
-            {formatDayLong(today)}
+            {formatDayLong(today, tz)}
             {todayCount > 0 ? ` · ${todayCount} booking${todayCount === 1 ? "" : "s"} on the calendar today` : ""}
           </p>
         </div>
@@ -115,15 +117,20 @@ export function DashboardScreen() {
               : undefined
           }
         />
+        {/* Both captions used to describe money changing hands. "Clears on your
+            next payout" implies a payout run exists; nothing writes to
+            public.payouts and venues.payouts_enabled is false. "Charged to the
+            crew" was worse: no-shows are counted, never billed, and an owner
+            reading that assumes a no-show already cost the crew something. Say
+            what the number is instead of what we intend to do with it. */}
         <Kpi
           label="Revenue pending"
           value={kpis.data ? formatMoney(kpis.data.revenuePendingCents) : "—"}
-          caption="Clears on your next payout"
+          caption="Booked, not paid out yet"
         />
         <Kpi
           label="No-shows this week"
           value={kpis.data ? String(kpis.data.noShowsThisWeek) : "—"}
-          caption={kpis.data && kpis.data.noShowsThisWeek > 0 ? "Charged to the crew" : undefined}
         />
       </section>
 
@@ -152,13 +159,14 @@ export function DashboardScreen() {
             blocked={[]}
             bookings={weekBookings.data ?? []}
             nowFrac={nowFrac}
+            tz={tz}
           />
         </Card>
 
         <Card className="p-0">
           <div className="border-b border-divider px-5 pt-[18px] pb-[14px]">
             <h2 className="font-display text-lg font-semibold text-ink">Today</h2>
-            <p className="mt-1 text-xs text-muted">{formatDayLong(today)}</p>
+            <p className="mt-1 text-xs text-muted">{formatDayLong(today, tz)}</p>
           </div>
 
           {todayCount > 0 ? (
@@ -181,7 +189,7 @@ export function DashboardScreen() {
                     className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-cream"
                   >
                     <div className="w-14 shrink-0">
-                      <p className="text-sm font-bold text-ink">{formatTime(b.startsAt)}</p>
+                      <p className="text-sm font-bold text-ink">{formatTime(b.startsAt, tz)}</p>
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-ink">{b.offeringName}</p>
