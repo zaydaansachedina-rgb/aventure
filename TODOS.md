@@ -226,6 +226,41 @@ need a join through the crew's own request rather than a blanket published filte
 
 ## Completed
 
+### Venue app made usable by a stranger — 2026-08-13
+
+**The doorbell became an email.** Delivery moved to Resend on 2026-08-08 and the
+database had been mailing venues since, but the app still demanded a phone number
+at onboarding and showed a "Doorbell SMS number" in settings, while
+`doorbell_email` had no UI at all. `doorbell_email` was also missing from the
+authenticated column grant, so the write would have failed even with a field.
+`doorbell_phone` is now nullable and no longer collected; the column stays
+because five live venues have numbers in it.
+
+**The fake verification is gone.** "Send a test text" sent nothing and "Yes, it
+works" confirmed a message that never existed, then wrote a verification settings
+read back as proof. Replaced with a `send-doorbell-test` edge function that sends
+a real message. It takes no destination from the caller (resolved server-side
+from their own venue) so it cannot be used as an open relay, and it is
+rate-limited on a timestamp only written after the provider accepts. It still
+does not claim "verified": provider acceptance is not delivery.
+
+**Offerings can be created.** `create_offering_with_price` does it in one
+transaction, so an offering with no price items (which totals zero and is
+bookable free) cannot exist.
+
+**The calendar saves.** Weekly hours, blocked dates and the pause toggle were all
+local state. All three write now, per control, with failures rolling the control
+back. Blocked dates also load; they were seeded from an empty array.
+
+**Harness fix:** the PGlite grant replay re-ran whole migration files, which
+inverted migration order and re-executed superseded function bodies. It replays
+the grant statements themselves now.
+
+**Still open:** multi-venue per account (`getVenue` uses `.maybeSingle()`, so a
+second venue under one owner breaks the app) and the concierge path for
+onboarding a venue on a partner's behalf. Both were considered and deferred on
+2026-08-13 in favour of making single-venue signup solid first.
+
 ### Two screens claimed money had moved — fixed 2026-08-12
 
 **What it was:** `BookingDetailScreen` told the owner "Crew already paid", then on
