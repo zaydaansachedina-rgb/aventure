@@ -54,20 +54,22 @@
 
 Full findings: `~/.gstack/projects/zaydaansachedina-rgb-aventure/kimi-build-auth-venue-supabase-plan-20260731-204831.md`
 
-### Currency column + America/Toronto default
+### Currency column
 
-**What:** `venues.timezone` defaults to `America/New_York`, `apps/venue/src/lib/format.ts:4`
-hardcodes it, and the seed story is Brooklyn. The company launches in the GTA. Separately,
-**no currency column exists anywhere** — `amount_cents`, `payout_amount_cents`, and
-`group_price_cents` are bare integers and `formatMoney` hardcodes `en-US` / `$`.
+**What:** **No currency column exists anywhere.** `amount_cents`,
+`payout_amount_cents` and `price_cents` are bare integers, and `formatMoney`
+hardcodes `en-US` / `$`. A CAD amount and a USD amount are the same integer with
+nothing recording which one it is.
 
-**Why:** Toronto and New York share DST rules, so the offsets coincide and this produces no
-visible bug. That is exactly why it will survive until the first CAD payout reconciliation.
-Stripe Connect in Canada settles CAD (`docs/product-spec.md` §7).
+**Why:** Invisible until the first CAD payout reconciliation. Stripe Connect in
+Canada settles CAD (`docs/product-spec.md` §7). `venues.currency` was added by the
+pricing-components migration (2026-08-05) but nothing reads it yet.
 
-**Effort:** S (timezone) / M (currency, touches money columns)
+**Effort:** M (touches money columns)
 **Priority:** P2 — must land before the first real payout.
 **Depends on:** None.
+
+*(The timezone half of this item shipped 2026-08-12; see Completed.)*
 
 ### Realtime subscription for the live doorbell
 
@@ -136,25 +138,22 @@ identity verification, not engineering, so this will not move on effort alone.
 **Depends on:** A decision on ID verification, or a delivery channel that does not
 require it.
 
-### Offering price editor (line items)
+### Reorder price items
 
-**What:** Let a venue add, edit, reorder and deactivate `offering_price_items` from
-settings: name, amount, basis (per person / per group / flat), required flag,
-condition note.
+**What:** `offering_price_items.sort_order` is written on create (append to end)
+and respected on read, but a venue cannot change it. To reorder, they delete and
+re-add.
 
-**Why:** Pricing components shipped 2026-08-05 with owner-write RLS and grants
-already in place, but no UI. A venue can only get pricing in via onboarding (one
-required item) or via Ryan doing it by hand. The second item a gym wants to add
-(shoe rental) has nowhere to go.
+**Why:** Small, and only cosmetic while offerings carry two or three items. It
+starts mattering when a venue has a day pass, shoe rental, harness rental and a
+weekend surcharge, and wants the thing most people buy at the top.
 
-**Context:** The settings section renders items read-only today. This was blocked
-behind the save-does-not-save item, because building an editor on a fake save would
-have shipped the same lie with more surface. That fix landed 2026-08-06, so the
-blocker is gone and the read-only section is now the only thing in the way.
+**Context:** Split out of the offering price editor, which shipped 2026-08-12
+without it (see Completed).
 
-**Effort:** M
-**Priority:** P2
-**Depends on:** None. (Was "Settings Save does not save", fixed 2026-08-06.)
+**Effort:** S
+**Priority:** P3
+**Depends on:** None.
 
 ### Budget filter needs a budget to filter on
 
@@ -226,6 +225,59 @@ need a join through the crew's own request rather than a blanket published filte
 **Depends on:** A decision about whether venue pricing is public.
 
 ## Completed
+
+### Two screens claimed money had moved — fixed 2026-08-12
+
+**What it was:** `BookingDetailScreen` told the owner "Crew already paid", then on
+completion "The payout has been released and is on its way to your account" under
+a green "Payout released" badge. `DashboardScreen` captioned pending revenue
+"Clears on your next payout" and no-shows "Charged to the crew". None of it is
+true: no Stripe integration, nothing writes to `public.payouts`,
+`venues.payouts_enabled` is false, and every live booking has a null
+`payment_intent_id`.
+
+"Crew already paid" was the same claim removed from the doorbell screen on
+2026-08-04. It survived because that fix was applied to the screen in front of me
+rather than to the claim. Grep for the sentence, not the file.
+
+**What shipped:** Copy that states what a booking is worth instead of what has
+been collected, success green reserved for the arrival (which really happened),
+and a line saying the arrival and completion taps are local-only and reset on
+reload. The founding-venue commission line stayed: `venues.commission_rate` and
+`bookings.commission_cents` both default to 0, so that one is schema-backed.
+
+**Still open:** the mark-arrived / mark-done actions still do not persist.
+
+### Venue timezone threaded through the client — fixed 2026-08-12
+
+**What it was:** `America/New_York` was hardcoded in three places (the `VENUE_TZ`
+fallback, a second private constant inside `WeekGrid`, and an inline `timeZone`
+on the dashboard greeting). `venues.timezone` existed and was load-bearing
+server-side; the client never read it.
+
+**What shipped:** Every formatter call site now passes the venue's own zone, from
+the venue row or from the doorbell token payload. The fallback moved to Toronto
+and is documented as a fallback. The column default moved to Toronto so it stops
+disagreeing with the onboarding RPC.
+
+**Note:** the migration originally backfilled every `America/New_York` row to
+Toronto, on the assumption those rows had inherited the old default. Live has two:
+The Vault and Summit Boulders, the Brooklyn seed fixtures, which are correctly
+New York. The backfill was dropped. Both zones agree on every instant, so it
+would never have been noticed.
+
+### Offering price editor — shipped 2026-08-12
+
+**What it was:** Pricing components landed 2026-08-05 with owner-write RLS and
+grants, but no UI. A venue could only get pricing in through onboarding (one
+required item) or by hand.
+
+**What shipped:** Add, edit and remove line items from settings (name, amount,
+basis, required flag), plus removing a whole offering behind a two-tap confirm.
+Each action saves on its own rather than behind one page-level Save, and removals
+soft-delete via `is_active` so past bookings can still explain what they charged.
+
+**Not included:** reordering. Split into its own P3 item above.
 
 ### DESIGN-SYSTEM.md §4 was a phone spec — fixed 2026-08-12
 
