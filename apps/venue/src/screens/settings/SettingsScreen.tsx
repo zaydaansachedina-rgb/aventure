@@ -225,12 +225,20 @@ function SectionCard({
 
           This carried -mt-6 sm:-mt-8 as well, which cancelled the card's whole
           top padding (Card is p-6 sm:p-8) and left every section title flush
-          against the top border: zero space above the heading, 16px below the
-          description. The horizontal bleed is the part that earns its keep, so
-          the divider spans the full width of the card; the vertical half just
-          removed air. Dropping it lets the card's own padding put 24px above the
-          title, matching the space either side of it. */}
-      <div className={cn(BLEED_X, "mb-6 border-b border-divider pb-4")}>
+          against the top border. The horizontal bleed is the part that earns its
+          keep, so the divider spans the full width of the card; the vertical
+          half just removed air.
+
+          The block is then weighted downward on purpose: pt-3 on top of the
+          card's own padding, and only pb-1.5 under the description. Title and
+          description are one unit, and the rule beneath them belongs to that
+          unit rather than floating between it and the fields below. Space above
+          separates sections; space below would only weaken the association
+          between a heading and the rule that underlines it.
+
+          Above the title: 36px, 44px at sm. Below the description: 6px, which
+          reads as roughly 9px once the text's own line-height is counted. */}
+      <div className={cn(BLEED_X, "mb-6 border-b border-divider pt-3 pb-1.5")}>
         <h2 className="font-display text-lg font-semibold text-ink">{title}</h2>
         <p className="mt-1 text-sm text-muted-dark">{description}</p>
       </div>
