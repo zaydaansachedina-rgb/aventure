@@ -173,10 +173,25 @@ Deno.serve(async (req) => {
     const link = `${APP_URL}/requests/${ping.booking_id}?t=${encodeURIComponent(ping.token)}`;
     const outcome = await sendPing(ping, link);
 
-    // A booking exists whether or not the mail left. Say so plainly in the
-    // response rather than pretending the ping succeeded: a venue that was never
-    // actually emailed will let the window lapse, and the difference between
-    // "declined" and "never heard" is the whole point of the ladder.
+    // A failed send must UNDO the ping, not just report it.
+    //
+    // The booking is created before the email is attempted, so a Resend outage
+    // used to leave a pending booking holding that venue's rung until it expired
+    // -- and the ladder then walked past a venue that was never contacted. The
+    // outage did not delay bookings, it silently consumed every venue on every
+    // ladder. rollback_ping deletes the booking and returns the rung to
+    // 'offered' so the same venue is tried again next tick.
+    let rolledBack = false;
+    if (outcome !== "sent") {
+      const { data, error: rbErr } = await db.rpc("rollback_ping", {
+        p_booking_id: ping.booking_id,
+      });
+      // A false return means the venue answered between the failed send and
+      // now, which happens when the mail actually went out and Resend merely
+      // reported badly. Leaving their answer alone is correct.
+      rolledBack = data === true && !rbErr;
+    }
+
     results.push({
       request: request.id,
       matched: added ?? 0,
@@ -184,6 +199,7 @@ Deno.serve(async (req) => {
       booking: ping.booking_id,
       to: ping.recipient,
       delivery: outcome,
+      ...(outcome !== "sent" ? { rolled_back: rolledBack } : {}),
     });
   }
 
