@@ -221,7 +221,16 @@ function SectionCard({
 
   return (
     <Card>
-      <div className={cn(BLEED_X, "-mt-6 mb-6 border-b border-divider pb-4 sm:-mt-8")}>
+      {/* BLEED_X only, no vertical bleed.
+
+          This carried -mt-6 sm:-mt-8 as well, which cancelled the card's whole
+          top padding (Card is p-6 sm:p-8) and left every section title flush
+          against the top border: zero space above the heading, 16px below the
+          description. The horizontal bleed is the part that earns its keep, so
+          the divider spans the full width of the card; the vertical half just
+          removed air. Dropping it lets the card's own padding put 24px above the
+          title, matching the space either side of it. */}
+      <div className={cn(BLEED_X, "mb-6 border-b border-divider pb-4")}>
         <h2 className="font-display text-lg font-semibold text-ink">{title}</h2>
         <p className="mt-1 text-sm text-muted-dark">{description}</p>
       </div>
