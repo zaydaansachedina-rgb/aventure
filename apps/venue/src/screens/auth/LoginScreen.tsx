@@ -185,7 +185,11 @@ export function LoginScreen() {
         </h1>
         <p className="mt-1.5 text-sm text-muted-dark">
           {stage === "email"
-            ? "We will email you a sign-in link and a code. No password to remember."
+            // Names one thing, because the email contains one thing. All five
+            // templates moved to {{ .Token }} with no links in d0ad949; this
+            // line kept promising a link and would have sent a venue hunting an
+            // email for something that is not in it.
+            ? "We will email you a six-digit code. No password to remember."
             : notice}
         </p>
 
