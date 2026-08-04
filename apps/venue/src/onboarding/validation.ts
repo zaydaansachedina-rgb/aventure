@@ -1,12 +1,14 @@
 import { needsVenueTypeOther } from "./types.js";
 import type { OnboardingDraft, StepKey } from "./types.js";
+import { toE164 } from "../lib/phone.js";
 
 export type Errors = Partial<Record<keyof OnboardingDraft, string>>;
 
-// Loose phone check. A real build swaps this for libphonenumber and stores E.164.
+// Was a loose 7-to-15-digit count, which accepted 437607178 -- nine digits, one
+// short of a real Toronto number -- into this project's live data. Now it is the
+// same rule the database enforces: normalisable to E.164 or rejected.
 export function isLikelyPhone(value: string): boolean {
-  const digits = value.replace(/[^\d]/g, "");
-  return digits.length >= 7 && digits.length <= 15;
+  return toE164(value) !== null;
 }
 
 export function isEmail(value: string): boolean {

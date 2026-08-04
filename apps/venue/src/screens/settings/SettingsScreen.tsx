@@ -7,9 +7,18 @@ import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Button, cn } from "@aventure/shared/design";
 import { useAsync } from "../../lib/useAsync.js";
-import { getVenue, getOfferings, getAvailability } from "../../data/repo.js";
-import type { OfferingView } from "../../data/repo.js";
+import {
+  getVenue,
+  getOfferings,
+  getAvailability,
+  updateVenueBasics,
+  setAcceptingBookings,
+  setDayOpen,
+} from "../../data/repo.js";
+import type { OfferingView, VenueSummary, AvailabilityRange } from "../../data/repo.js";
 import { formatPriceItem } from "../../lib/format.js";
+import { toE164 } from "../../lib/phone.js";
+import { useAuth } from "../../lib/auth/AuthProvider.js";
 import { Card } from "../../components/ui.js";
 import { Field } from "../../onboarding/components/Field.js";
 
@@ -33,14 +42,33 @@ function to12h(hhmm: string): string {
 }
 
 // ---- Local-edit hook --------------------------------------------------------
-// Seeds a draft + baseline from async-loaded data, exposes a dirty flag (draft
-// differs from the last saved baseline), and a save() that commits the baseline
-// and flashes a brief "Saved" affordance. No backend — state lives here.
-function useEditable<T>(loaded: T | null) {
+export type SaveStatus = "idle" | "saving" | "saved" | "error";
+
+// Seeds a draft + baseline from async-loaded data, tracks whether the draft has
+// diverged from what is actually stored, and commits through `writer`.
+//
+// The load-bearing line is `setBaseline(draft)` INSIDE the try, after the await.
+// The previous version ran it unconditionally with no write at all, so the
+// screen reported success for something that never left the browser: an owner
+// could change their doorbell number, read "Saved", and never receive a booking
+// again. Baseline now moves only when the database has confirmed the write.
+//
+// On failure the baseline stays put, which means `dirty` stays true, the Save
+// button stays enabled, and every character the owner typed is still on screen.
+// Losing their work on top of failing the save would be the second insult.
+// A writer may return the canonical stored values. The phone field needs this:
+// an owner types "416 555 0148", the database stores "+14165550148", and without
+// echoing that back the form keeps showing the un-normalised text as though it
+// were what is saved.
+function useEditable<T>(loaded: T | null, writer?: (draft: T) => Promise<T | void>) {
   const [draft, setDraft] = useState<T | null>(null);
   const [baseline, setBaseline] = useState<T | null>(null);
-  const [justSaved, setJustSaved] = useState(false);
+  const [status, setStatus] = useState<SaveStatus>("idle");
+  const [error, setError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Ref-backed, not state-backed: a double-click fires both handlers in the same
+  // tick, before a re-render has disabled the button.
+  const inFlight = useRef(false);
 
   useEffect(() => {
     if (loaded !== null && draft === null) {
@@ -60,17 +88,36 @@ function useEditable<T>(loaded: T | null) {
 
   function update(next: T) {
     setDraft(next);
-    setJustSaved(false);
+    // Any edit clears a stale "Saved" or a previous failure. Leaving the old
+    // error under a field the owner has since fixed reads as still-broken.
+    if (status !== "saving") {
+      setStatus("idle");
+      setError(null);
+    }
   }
 
-  function save() {
-    setBaseline(draft);
-    setJustSaved(true);
+  async function save() {
+    if (draft === null || !writer || inFlight.current) return;
+    inFlight.current = true;
+    setStatus("saving");
+    setError(null);
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setJustSaved(false), 2200);
+
+    try {
+      const canonical = (await writer(draft)) ?? draft;
+      setDraft(canonical);
+      setBaseline(canonical);
+      setStatus("saved");
+      timer.current = setTimeout(() => setStatus("idle"), 2600);
+    } catch (e) {
+      setStatus("error");
+      setError(e instanceof Error ? e.message : "Something went wrong saving this.");
+    } finally {
+      inFlight.current = false;
+    }
   }
 
-  return { draft, dirty, justSaved, update, save };
+  return { draft, dirty, status, error, update, save, setError, setStatus };
 }
 
 export function SettingsScreen() {
@@ -101,9 +148,16 @@ export function SettingsScreen() {
       <div id="offerings" className="scroll-mt-6">
         <OfferingsSection offerings={offerings.data} />
       </div>
-      <AvailabilitySection availability={availability.data} />
+      <AvailabilitySection
+        venueId={venue.data?.id ?? null}
+        availability={availability.data}
+        reload={availability.refetch}
+      />
       <AccountSection />
-      <BookingsSection accepting={venue.data?.acceptingBookings ?? null} />
+      <BookingsSection
+        venueId={venue.data?.id ?? null}
+        accepting={venue.data?.acceptingBookings ?? null}
+      />
 
       <div className="pt-1">
         <Link
@@ -118,39 +172,58 @@ export function SettingsScreen() {
 }
 
 // ---- Section shell ----------------------------------------------------------
+// The negative margins have to track Card's padding exactly, or the header rule
+// and the footer bar stop reaching the card edges. Card moved from p-5 to
+// p-6 sm:p-8 in the spacing pass; these followed it.
+const BLEED_X = "-mx-6 px-6 sm:-mx-8 sm:px-8";
+
 function SectionCard({
   title,
   description,
   children,
   dirty,
-  justSaved,
+  status = "idle",
+  error,
   onSave,
 }: {
   title: string;
   description: string;
   children: ReactNode;
   dirty?: boolean;
-  justSaved?: boolean;
+  status?: SaveStatus;
+  error?: string | null;
   onSave?: () => void;
 }) {
+  const saving = status === "saving";
+
   return (
     <Card>
-      <div className="-mx-5 -mt-5 mb-5 border-b border-divider px-5 pb-4">
+      <div className={cn(BLEED_X, "-mt-6 mb-6 border-b border-divider pb-4 sm:-mt-8")}>
         <h2 className="font-display text-lg font-semibold text-ink">{title}</h2>
-        <p className="mt-0.5 text-sm text-muted-dark">{description}</p>
+        <p className="mt-1 text-sm text-muted-dark">{description}</p>
       </div>
 
       <div className="flex flex-col gap-4">{children}</div>
 
       {onSave ? (
-        <div className="-mx-5 -mb-5 mt-5 flex items-center justify-end gap-3 rounded-b-lg border-t border-divider bg-cream px-5 py-3">
-          {justSaved ? (
-            <span className="mr-auto text-sm font-medium text-success">
-              Saved
+        <div
+          className={cn(
+            BLEED_X,
+            "-mb-6 mt-6 flex flex-wrap items-center justify-end gap-3 rounded-b-lg border-t border-divider bg-cream py-3 sm:-mb-8",
+          )}
+        >
+          {/* One slot, three mutually exclusive messages. "Saved" is reachable
+              only from a resolved write; an error never renders next to it. */}
+          {status === "saved" ? (
+            <span className="mr-auto text-sm font-medium text-success">Saved</span>
+          ) : status === "error" ? (
+            <span role="alert" className="mr-auto text-sm font-medium text-error">
+              {error ?? "That did not save. Your changes are still here, try again."}
             </span>
           ) : null}
-          <Button onClick={onSave} disabled={!dirty}>
-            Save changes
+
+          <Button onClick={onSave} disabled={!dirty || saving}>
+            {saving ? "Saving..." : "Save changes"}
           </Button>
         </div>
       ) : null}
@@ -163,10 +236,12 @@ function Toggle({
   on,
   onChange,
   label,
+  disabled = false,
 }: {
   on: boolean;
   onChange: () => void;
   label: string;
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -174,10 +249,12 @@ function Toggle({
       role="switch"
       aria-checked={on}
       aria-label={label}
+      disabled={disabled}
       onClick={onChange}
       className={cn(
         "relative h-6 w-11 shrink-0 rounded-full transition-colors",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 focus-visible:ring-offset-cream",
+        disabled ? "cursor-not-allowed opacity-50" : null,
         on ? "bg-secondary" : "bg-divider",
       )}
     >
@@ -194,33 +271,53 @@ function Toggle({
 // ---- Venue basics -----------------------------------------------------------
 interface BasicsDraft {
   name: string;
-  city: string;
+  address: string;
   contactName: string;
   doorbellPhone: string;
 }
 
-function VenueBasicsSection({
-  venue,
-}: {
-  venue: { name: string; city: string; contactName: string; doorbellPhone: string } | null;
-}) {
+function VenueBasicsSection({ venue }: { venue: VenueSummary | null }) {
   const loaded: BasicsDraft | null = venue
     ? {
         name: venue.name,
-        city: venue.city,
+        address: venue.address,
         contactName: venue.contactName,
         doorbellPhone: venue.doorbellPhone,
       }
     : null;
-  const { draft, dirty, justSaved, update, save } = useEditable(loaded);
+
+  const { draft, dirty, status, error, update, save, setStatus, setError } = useEditable(
+    loaded,
+    async (next) => {
+      if (!venue) throw new Error("Venue is still loading.");
+      // Normalise before the write, not after. The database constraint would
+      // reject a malformed number with a Postgres error string that means
+      // nothing to a venue owner, so translate here and fail with words.
+      const phone = toE164(next.doorbellPhone);
+      if (!phone) {
+        throw new Error(
+          "That phone number does not look complete. Use a full number like 416 555 0148.",
+        );
+      }
+      if (!next.name.trim()) throw new Error("A venue needs a name.");
+      await updateVenueBasics(venue.id, { ...next, doorbellPhone: phone });
+      // Echo the stored form back so the field shows what is actually saved.
+      return { ...next, doorbellPhone: phone };
+    },
+  );
+
+  const phoneOk = draft ? toE164(draft.doorbellPhone) !== null : true;
 
   return (
     <SectionCard
       title="Venue basics"
       description="What crews and the booking engine see."
       dirty={dirty}
-      justSaved={justSaved}
-      onSave={save}
+      status={status}
+      error={error}
+      onSave={() => {
+        void save();
+      }}
     >
       {draft ? (
         <>
@@ -230,9 +327,10 @@ function VenueBasicsSection({
             onChange={(e) => update({ ...draft, name: e.target.value })}
           />
           <Field
-            label="Address and city"
-            value={draft.city}
-            onChange={(e) => update({ ...draft, city: e.target.value })}
+            label="Address"
+            hint="The address a crew will actually arrive at."
+            value={draft.address}
+            onChange={(e) => update({ ...draft, address: e.target.value })}
           />
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
@@ -245,9 +343,28 @@ function VenueBasicsSection({
               type="tel"
               hint="Where a text lands when a crew wants to book."
               value={draft.doorbellPhone}
-              onChange={(e) => update({ ...draft, doorbellPhone: e.target.value })}
+              onChange={(e) => {
+                setStatus("idle");
+                setError(null);
+                update({ ...draft, doorbellPhone: e.target.value });
+              }}
+              error={
+                draft.doorbellPhone.trim() && !phoneOk
+                  ? "Not a complete number. A booking text would go nowhere."
+                  : undefined
+              }
             />
           </div>
+
+          {/* doorbell_verified is false for every venue that exists, because
+              nothing sends a verification SMS yet. Saying so is better than an
+              owner assuming a number they typed once has been proven to work. */}
+          {venue && !venue.doorbellVerified && phoneOk ? (
+            <p className="rounded-md bg-cream px-4 py-3 text-sm text-muted-dark">
+              We have not sent a test text to this number yet, so we cannot confirm
+              booking requests will reach it. Verification arrives with SMS.
+            </p>
+          ) : null}
         </>
       ) : (
         <p className="text-muted-dark">Loading…</p>
@@ -329,74 +446,97 @@ function OfferingsSection({ offerings }: { offerings: OfferingView[] | null }) {
 }
 
 // ---- Availability and hours -------------------------------------------------
-interface DayDraft {
-  dayOfWeek: number;
-  open: boolean;
-  opensAt: string;
-  closesAt: string;
-}
-
+// Each toggle writes on its own, immediately. There is no Save button because
+// there is nothing to batch: a switch that has already moved cannot be "unsaved",
+// and pairing it with a Save button invites an owner to flip it and walk away.
+//
+// A day with more than one range is READ-ONLY here. availability_hours exists to
+// support split shifts (11:00-14:00 and 17:00-23:00), but this control can only
+// express one range, so a round trip through it would delete the evening shift
+// with no warning. The calendar screen owns that case.
 function AvailabilitySection({
+  venueId,
   availability,
+  reload,
 }: {
-  availability: { dayOfWeek: number; opensAt: string; closesAt: string }[] | null;
+  venueId: string | null;
+  availability: AvailabilityRange[] | null;
+  reload: () => void;
 }) {
-  const loaded: DayDraft[] | null = availability
+  const [pendingDay, setPendingDay] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const days = availability
     ? DAY_NAMES.map((_, d) => {
-        const range = availability.find((r) => r.dayOfWeek === d);
-        return {
-          dayOfWeek: d,
-          open: Boolean(range),
-          opensAt: range?.opensAt ?? "11:00",
-          closesAt: range?.closesAt ?? "23:00",
-        };
+        const ranges = availability.filter((r) => r.dayOfWeek === d);
+        return { dayOfWeek: d, ranges, open: ranges.length > 0, split: ranges.length > 1 };
       })
     : null;
-  const { draft, dirty, justSaved, update, save } = useEditable(loaded);
+
+  async function toggle(dayOfWeek: number, open: boolean) {
+    if (!venueId || pendingDay !== null) return;
+    setPendingDay(dayOfWeek);
+    setError(null);
+    try {
+      await setDayOpen(venueId, dayOfWeek, open);
+      reload();
+    } catch (e) {
+      setError(
+        `${DAY_NAMES[dayOfWeek]} did not save. ${e instanceof Error ? e.message : "Try again."}`,
+      );
+    } finally {
+      setPendingDay(null);
+    }
+  }
 
   return (
     <SectionCard
       title="Availability and hours"
-      description="Your standard week. For date overrides and the full grid, open the calendar."
-      dirty={dirty}
-      justSaved={justSaved}
-      onSave={save}
+      description="Your standard week. Each switch saves on its own. For times, date overrides and the full grid, open the calendar."
     >
-      {draft ? (
+      {days ? (
         <div className="flex flex-col divide-y divide-divider">
-          {draft.map((day, i) => (
+          {error ? (
+            <p role="alert" className="pb-3 text-sm font-medium text-error">
+              {error}
+            </p>
+          ) : null}
+          {days.map((day, i) => (
             <div
               key={day.dayOfWeek}
-              className={cn("flex items-center gap-3", i === 0 ? "pb-3" : "py-3")}
+              className={cn("flex items-center gap-3", i === 0 && !error ? "pb-3" : "py-3")}
             >
               <Toggle
                 on={day.open}
+                disabled={day.split || pendingDay !== null || !venueId}
                 label={`${DAY_NAMES[day.dayOfWeek]} open`}
-                onChange={() =>
-                  update(
-                    draft.map((d) =>
-                      d.dayOfWeek === day.dayOfWeek ? { ...d, open: !d.open } : d,
-                    ),
-                  )
-                }
+                onChange={() => void toggle(day.dayOfWeek, !day.open)}
               />
               <span
-                className={cn(
-                  "w-24 text-sm font-medium",
-                  day.open ? "text-ink" : "text-muted",
-                )}
+                className={cn("w-24 text-sm font-medium", day.open ? "text-ink" : "text-muted")}
               >
                 {DAY_NAMES[day.dayOfWeek]}
               </span>
               <span
                 className={cn(
-                  "ml-auto text-sm tabular-nums",
+                  "ml-auto text-right text-sm tabular-nums",
                   day.open ? "text-ink" : "text-muted",
                 )}
               >
-                {day.open
-                  ? `${to12h(day.opensAt)} to ${to12h(day.closesAt)}`
-                  : "Closed"}
+                {pendingDay === day.dayOfWeek ? (
+                  "Saving..."
+                ) : day.split ? (
+                  <>
+                    {day.ranges.map((r) => `${to12h(r.opensAt)} to ${to12h(r.closesAt)}`).join(", ")}
+                    <span className="block text-xs text-muted-dark">
+                      Two shifts. Edit in the calendar.
+                    </span>
+                  </>
+                ) : day.ranges[0] ? (
+                  `${to12h(day.ranges[0].opensAt)} to ${to12h(day.ranges[0].closesAt)}`
+                ) : (
+                  "Closed"
+                )}
               </span>
             </div>
           ))}
@@ -417,82 +557,98 @@ function AvailabilitySection({
 }
 
 // ---- Account ----------------------------------------------------------------
+// Read-only, and short, because everything it used to show was invented.
+//
+// The email was hardcoded to hello@thevault.co and there is no email column on
+// venues; the real address lives in auth.users. The password block was worse:
+// this app signs in with an emailed code and has no password at all, so "Last
+// changed 3 months ago" described an event that could not have happened, and the
+// two password fields wrote nowhere.
+//
+// Changing the sign-in address is a real flow (auth.updateUser sends
+// confirmations to both addresses and does not apply until one is clicked), so
+// it needs a pending state this screen does not have. Its own task.
 function AccountSection() {
-  // No email on the venue record yet, so seed a sensible existing value to edit.
-  const { draft, dirty, justSaved, update, save } = useEditable<{ email: string }>({
-    email: "hello@thevault.co",
-  });
-  const [changingPw, setChangingPw] = useState(false);
+  const { user } = useAuth();
 
   return (
-    <SectionCard
-      title="Account"
-      description="How you sign in."
-      dirty={dirty}
-      justSaved={justSaved}
-      onSave={save}
-    >
-      {draft ? (
-        <Field
-          label="Email"
-          type="email"
-          value={draft.email}
-          onChange={(e) => update({ email: e.target.value })}
-        />
-      ) : null}
-
-      <div className="flex items-center justify-between gap-4 border-t border-divider pt-4">
-        <div>
-          <p className="font-medium text-ink">Password</p>
-          <p className="text-sm text-muted-dark">Last changed 3 months ago.</p>
-        </div>
-        <Button
-          variant="secondary"
-          size="md"
-          onClick={() => setChangingPw((v) => !v)}
-        >
-          {changingPw ? "Cancel" : "Change password"}
-        </Button>
+    <SectionCard title="Account" description="How you sign in.">
+      <div>
+        <p className="text-sm font-medium text-ink">Email</p>
+        <p className="mt-1 text-sm text-muted-dark">
+          {user?.email ?? "Loading…"}
+        </p>
+        <p className="mt-2 text-sm text-muted-dark">
+          We email a sign-in code here. There is no password to change.
+        </p>
       </div>
-
-      {changingPw ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="New password" type="password" placeholder="At least 8 characters" />
-          <Field label="Confirm new password" type="password" />
-        </div>
-      ) : null}
     </SectionCard>
   );
 }
 
 // ---- Bookings (pause) -------------------------------------------------------
-function BookingsSection({ accepting }: { accepting: boolean | null }) {
+// This one never had a Save button, so it failed differently from the rest: the
+// switch moved, nothing was written, and a venue that paused itself mid-rush
+// kept receiving requests. Writes on toggle, and rolls the switch back if the
+// write fails, because a switch showing "paused" over a venue that is not paused
+// is the whole bug again.
+function BookingsSection({
+  venueId,
+  accepting,
+}: {
+  venueId: string | null;
+  accepting: boolean | null;
+}) {
   const [paused, setPaused] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // Mirror the loaded state once it arrives (accepting === false means paused).
   useEffect(() => {
     if (accepting !== null) setPaused(!accepting);
   }, [accepting]);
 
+  async function toggle() {
+    if (!venueId || saving) return;
+    const next = !paused;
+    setPaused(next); // optimistic: the switch should feel instant
+    setSaving(true);
+    setError(null);
+    try {
+      await setAcceptingBookings(venueId, !next);
+    } catch (e) {
+      setPaused(!next); // put it back; the venue's real state did not change
+      setError(
+        e instanceof Error
+          ? `That did not save. ${e.message}`
+          : "That did not save. Your booking status is unchanged.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
-    <SectionCard
-      title="Bookings"
-      description="Stop new requests when you are slammed."
-    >
+    <SectionCard title="Bookings" description="Stop new requests when you are slammed.">
       <div className="flex items-center justify-between gap-4">
         <div>
           <p className="font-medium text-ink">
             {paused ? "Bookings paused" : "Pause new bookings"}
           </p>
-          <p className="mt-0.5 max-w-md text-sm text-muted-dark">
+          <p className="mt-1 max-w-md text-sm text-muted-dark">
             Crews cannot book you while paused. Existing bookings are unaffected,
             anything already confirmed stays on your calendar.
           </p>
+          {error ? (
+            <p role="alert" className="mt-2 text-sm font-medium text-error">
+              {error}
+            </p>
+          ) : null}
         </div>
         <Toggle
           on={paused}
+          disabled={saving || !venueId}
           label="Pause new bookings"
-          onChange={() => setPaused((v) => !v)}
+          onChange={() => void toggle()}
         />
       </div>
     </SectionCard>

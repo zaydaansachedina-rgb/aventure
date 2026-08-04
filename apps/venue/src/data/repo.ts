@@ -35,7 +35,15 @@ export interface VenueSummary {
   venueType: VenueType;
   contactName: string;
   doorbellPhone: string;
-  city: string;
+  /** True once a real verification SMS has landed. False for every venue today. */
+  doorbellVerified: boolean;
+  /**
+   * venues.address_raw, which is what onboarding writes. NOT venues.city: the
+   * settings form used to bind to city, which onboarding never populates, so the
+   * field rendered empty for every real venue and saving it would have written a
+   * whole street address into a column named city.
+   */
+  address: string;
   timezone: string;
   isFounding: boolean;
   commissionRate: number;
@@ -172,7 +180,8 @@ type VenueRow = {
   venue_type: VenueType;
   contact_name: string;
   doorbell_phone: string;
-  city: string | null;
+  doorbell_verified: boolean;
+  address_raw: string | null;
   timezone: string;
   is_founding: boolean;
   commission_rate: number | string;
@@ -226,8 +235,9 @@ export async function getVenue(): Promise<VenueSummary | null> {
   const { data, error } = await supabase
     .from("venues")
     .select(
-      "id, name, venue_type, contact_name, doorbell_phone, city, timezone, " +
-        "is_founding, commission_rate, accepting_bookings, max_groups_per_day",
+      "id, name, venue_type, contact_name, doorbell_phone, doorbell_verified, " +
+        "address_raw, timezone, is_founding, commission_rate, accepting_bookings, " +
+        "max_groups_per_day",
     )
     .order("created_at", { ascending: true })
     .limit(1)
@@ -249,15 +259,95 @@ export async function getVenue(): Promise<VenueSummary | null> {
     venueType: v.venue_type,
     contactName: v.contact_name,
     doorbellPhone: v.doorbell_phone,
+    doorbellVerified: v.doorbell_verified,
     // Nullable in the schema, but the settings form binds it to a controlled
     // input and null would flip that input to uncontrolled mid-render.
-    city: v.city ?? "",
+    address: v.address_raw ?? "",
     timezone: v.timezone,
     isFounding: v.is_founding,
     commissionRate: Number(v.commission_rate),
     acceptingBookings: v.accepting_bookings,
     maxGroupsPerDay: v.max_groups_per_day,
   };
+}
+
+// ---- Writes -----------------------------------------------------------------
+//
+// Every one of these throws on failure rather than returning a result. The
+// settings screen's save path depends on that: it only advances its baseline
+// when the promise resolves, so a swallowed error would put the old lie back --
+// "Saved" over a write that never happened.
+//
+// None of them takes a venue id from the caller for authorisation. RLS scopes
+// the statement to venues the signed-in owner owns, and supabase-js reports a
+// zero-row update as success, so a client-supplied id would buy nothing except a
+// second place for the check to be wrong. Ids are passed only where a statement
+// genuinely needs one to address a row.
+
+export type VenueBasicsPatch = {
+  name: string;
+  contactName: string;
+  /** Must already be E.164. Normalise with lib/phone.toE164 before calling. */
+  doorbellPhone: string;
+  address: string;
+};
+
+export async function updateVenueBasics(venueId: string, patch: VenueBasicsPatch): Promise<void> {
+  const { error } = await supabase
+    .from("venues")
+    .update({
+      name: patch.name.trim(),
+      contact_name: patch.contactName.trim(),
+      doorbell_phone: patch.doorbellPhone,
+      address_raw: patch.address.trim() || null,
+    })
+    .eq("id", venueId);
+
+  if (error) throw new Error(error.message);
+}
+
+export async function setAcceptingBookings(venueId: string, accepting: boolean): Promise<void> {
+  const { error } = await supabase
+    .from("venues")
+    .update({ accepting_bookings: accepting })
+    .eq("id", venueId);
+
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Open or close one weekday.
+ *
+ * Closing deletes every range on that day. Opening inserts a single default
+ * range, which is why the settings screen refuses to toggle a day that already
+ * has more than one: availability_hours exists to support split shifts, and a
+ * venue running 11:00-14:00 and 17:00-23:00 would have the evening silently
+ * deleted by a round trip through a control that can only express one range.
+ * Anything beyond on/off belongs on the calendar screen.
+ */
+export async function setDayOpen(
+  venueId: string,
+  dayOfWeek: number,
+  open: boolean,
+  defaults: { opensAt: string; closesAt: string } = { opensAt: "11:00", closesAt: "23:00" },
+): Promise<void> {
+  if (!open) {
+    const { error } = await supabase
+      .from("availability_hours")
+      .delete()
+      .eq("venue_id", venueId)
+      .eq("day_of_week", dayOfWeek);
+    if (error) throw new Error(error.message);
+    return;
+  }
+
+  const { error } = await supabase.from("availability_hours").insert({
+    venue_id: venueId,
+    day_of_week: dayOfWeek,
+    opens_at: defaults.opensAt,
+    closes_at: defaults.closesAt,
+  });
+  if (error) throw new Error(error.message);
 }
 
 export async function getDashboardKpis(): Promise<DashboardKpis | null> {
