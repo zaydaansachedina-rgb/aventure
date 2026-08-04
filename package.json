@@ -16,7 +16,7 @@
     "build": "bun --filter '*' build",
     "typecheck": "bun --filter '*' typecheck",
     "lint": "bun --filter '*' lint",
-    "test:db": "node supabase/tests/auth-bootstrap.test.mjs && node supabase/tests/venue-rls.test.mjs && node supabase/tests/venue-onboarding.test.mjs && node supabase/tests/venue-doorbell.test.mjs && node supabase/tests/venue-pricing.test.mjs && node supabase/tests/venue-settings-writes.test.mjs && node supabase/tests/venue-ladder.test.mjs && node supabase/tests/seed-freshness.test.mjs"
+    "test:db": "node supabase/tests/auth-bootstrap.test.mjs && node supabase/tests/venue-rls.test.mjs && node supabase/tests/venue-onboarding.test.mjs && node supabase/tests/venue-doorbell.test.mjs && node supabase/tests/venue-pricing.test.mjs && node supabase/tests/venue-settings-writes.test.mjs && node supabase/tests/venue-ladder.test.mjs && node supabase/tests/venue-matcher.test.mjs && node supabase/tests/seed-freshness.test.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.4",
