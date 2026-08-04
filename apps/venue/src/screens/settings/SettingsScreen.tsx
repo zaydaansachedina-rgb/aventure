@@ -436,13 +436,19 @@ function OfferingsSection({ offerings }: { offerings: OfferingView[] | null }) {
               )}
             </div>
           ))}
+          {/* Was a <Link to="/settings"> reading "Add or remove an offering",
+              on the settings page itself. Clicking it did nothing at all.
+
+              A dead control is worse than a missing one: it tells the owner the
+              capability exists and that they are failing to find it. The venue
+              who reported this had been trying to remove an offering and
+              concluded the app was broken, which it was, just not where they
+              were looking. Says what is true until the editor exists. */}
           <div className="pt-4">
-            <Link
-              to="/settings"
-              className="text-sm font-semibold text-secondary hover:underline"
-            >
-              Add or remove an offering
-            </Link>
+            <p className="text-sm text-muted-dark">
+              Adding and removing offerings is not built yet. Email us and we will
+              change it for you, usually the same day.
+            </p>
           </div>
         </div>
       ) : (

@@ -32,7 +32,31 @@ export function EarningsScreen() {
         </Card>
       ) : earnings.data ? (
         <EarningsBody data={earnings.data} />
-      ) : null}
+      ) : (
+        // getEarnings() returns null until there is a payments integration, and
+        // the branch here used to be `: null` -- so this page rendered a heading,
+        // a subheading promising "payouts, history and running total", and then
+        // nothing at all. A venue clicking Earnings saw a blank screen, which
+        // reads as broken rather than as empty.
+        //
+        // An empty state has to say which of the two it is and what happens
+        // next, or the owner is left deciding whether to report a bug.
+        <Card>
+          <div className="max-w-md">
+            <p className="font-display text-lg font-semibold text-ink">
+              No earnings yet
+            </p>
+            <p className="mt-2 text-sm text-muted-dark">
+              This fills in after your first completed booking. You will see each
+              payout, what it was for, and a running total.
+            </p>
+            <p className="mt-3 text-sm text-muted-dark">
+              You do not need to set up bank details now. We ask for those when
+              your first payout is actually due.
+            </p>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

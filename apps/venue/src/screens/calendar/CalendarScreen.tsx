@@ -220,8 +220,18 @@ export function CalendarScreen() {
             )}
           </div>
 
-          <p className="border-t border-divider px-5 py-3 text-xs text-muted">
-            Changes are saved locally for now.
+          {/* "Changes are saved locally for now" was a developer's note shipped
+              to a venue. It is honest in the sense that it does not claim a save,
+              and useless in the sense that no venue owner knows what it means or
+              whether their hours are real.
+
+              It matters more now that the settings screen genuinely persists the
+              day toggles: two screens edit the same weekly hours and only one of
+              them writes, so an owner who sets times here and toggles days there
+              gets a week that is half saved with nothing saying which half. */}
+          <p className="border-t border-divider px-5 py-3 text-xs text-muted-dark">
+            Times and blocked dates on this screen are not saved yet. Opening and
+            closing whole days does save, from Settings.
           </p>
         </Card>
 
