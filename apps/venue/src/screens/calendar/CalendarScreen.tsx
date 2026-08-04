@@ -118,7 +118,12 @@ export function CalendarScreen() {
         </Card>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[400px_minmax(0,1fr)]">
+      {/* 440px, not 400px. The weekly-hours rows carry a toggle, a day label and
+          two time inputs, and at 400px that came to 361px of content in 360px of
+          space -- before the browser reserved room for the native time picker's
+          icon. Every child is shrink-0, so it escaped the card rather than
+          compressing. The right column is minmax(0,1fr) and absorbs the change. */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[440px_minmax(0,1fr)]">
         {/* ---- Weekly-hours editor + date blocking ---- */}
         <Card className="p-0">
           <div className="border-b border-divider px-5 pt-[18px] pb-[14px]">
@@ -130,7 +135,12 @@ export function CalendarScreen() {
             {(hours ?? []).map((d) => (
               <div
                 key={d.dayOfWeek}
-                className="flex items-center gap-3 border-t border-divider py-[11px] first:border-t-0"
+                // flex-wrap is the safety net, not the fix. The widths below fit,
+                // but time inputs render differently across browsers and locales
+                // (24-hour formats are wider, and a bumped default font size
+                // widens everything). If it ever runs out of room again, the
+                // times drop to a second line instead of hanging outside the card.
+                className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-divider py-[11px] first:border-t-0"
               >
                 <Toggle
                   checked={d.open}
@@ -149,7 +159,7 @@ export function CalendarScreen() {
                       aria-label={`${DAY_NAMES[d.dayOfWeek]} opens at`}
                       value={d.opensAt}
                       onChange={(e) => setDayTime(d.dayOfWeek, "opensAt", e.target.value)}
-                      className="h-9 w-[118px] shrink-0 rounded-md border border-divider bg-card px-1.5 text-xs text-ink tabular-nums focus-visible:border-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/30"
+                      className="h-11 w-[124px] shrink-0 rounded-md border border-divider bg-card px-3 text-sm text-ink tabular-nums focus-visible:border-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/30"
                     />
                     <span className="shrink-0 text-xs text-muted">to</span>
                     <input
@@ -157,7 +167,7 @@ export function CalendarScreen() {
                       aria-label={`${DAY_NAMES[d.dayOfWeek]} closes at`}
                       value={d.closesAt}
                       onChange={(e) => setDayTime(d.dayOfWeek, "closesAt", e.target.value)}
-                      className="h-9 w-[118px] shrink-0 rounded-md border border-divider bg-card px-1.5 text-xs text-ink tabular-nums focus-visible:border-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/30"
+                      className="h-11 w-[124px] shrink-0 rounded-md border border-divider bg-card px-3 text-sm text-ink tabular-nums focus-visible:border-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/30"
                     />
                   </div>
                 ) : (
