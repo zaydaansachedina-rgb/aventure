@@ -29,10 +29,33 @@ const FROM = Deno.env.get("PING_FROM") ?? "Aventure <noreply@send.aventure.world
 // short enough that an owner fixing a typo is not locked out of retrying.
 const COOLDOWN_SECONDS = 60;
 
+// CORS, which this function needs and dispatch-pings does not.
+//
+// dispatch-pings is called by pg_cron, server to server, where no preflight
+// exists. This one is called from the browser at aventure-venue.vercel.app
+// against supabase.co, which is cross-origin, and supabase-js sends an
+// Authorization header -- a non-simple header, so Chrome sends an OPTIONS
+// preflight first. Without these the preflight fell through to the method check
+// below and got a 405 with no CORS headers, the browser refused the request, and
+// supabase-js surfaced it as a fetch error with no body. On screen that was "The
+// message could not be sent", the generic branch, which is exactly the wrong
+// story: nothing was wrong with the mail, the request never left the page.
+//
+// Allow-Origin * is safe here specifically because authorisation is a bearer
+// token in a header, never a cookie. There are no ambient credentials for a
+// hostile origin to ride on: without a valid JWT it gets a 401, and with one it
+// is already the owner. Do not add Allow-Credentials.
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Max-Age": "86400",
+};
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...CORS },
   });
 
 function emailBody(venueName: string): string {
@@ -61,6 +84,10 @@ function emailBody(venueName: string): string {
 }
 
 Deno.serve(async (req) => {
+  // Before the method check, not after: the preflight IS an OPTIONS request, so
+  // a method guard placed first rejects the very handshake that permits the POST.
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+
   if (req.method !== "POST") return json({ error: "method-not-allowed" }, 405);
 
   const authHeader = req.headers.get("Authorization") ?? "";

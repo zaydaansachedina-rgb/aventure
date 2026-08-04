@@ -334,11 +334,28 @@ export async function sendDoorbellTest(): Promise<string> {
   });
 
   if (error) {
-    // FunctionsHttpError keeps the body on context; the status alone cannot
-    // tell "no address saved" from "too soon", and those are different actions.
+    // Two different failures wear the same coat here, and telling them apart is
+    // the whole job of this block.
+    //
+    // FunctionsHttpError: the function ran and said no. The body explains why,
+    // and the reasons need different actions from the owner.
+    //
+    // FunctionsFetchError: the request never arrived. That is a deployment or
+    // network fault, not something the owner did or can retry away. It is how
+    // the missing CORS preflight handler showed up on 2026-08-13, reported as
+    // "The message could not be sent. Try again in a moment." Waiting a moment
+    // would never have helped, and the sentence sent the owner to check their
+    // mail settings for a bug that was in ours.
+    const isTransport = (error as { name?: string }).name === "FunctionsFetchError";
+    if (isTransport) {
+      throw new Error(
+        "Could not reach the server, so nothing was sent. This is a fault on our side, not your address.",
+      );
+    }
+
     let payload: { error?: string; retry_after?: number; detail?: string } = {};
     try {
-      payload = await (error as { context?: Response }).context?.json();
+      payload = (await (error as { context?: Response }).context?.json()) ?? {};
     } catch {
       // Body already consumed or not JSON. Fall through to the generic message.
     }
@@ -354,12 +371,17 @@ export async function sendDoorbellTest(): Promise<string> {
         throw new Error("This account has no venue yet.");
       case "no-resend-key":
         throw new Error("Email is not configured on the server. Nothing was sent.");
-      default:
+      default: {
+        // Never swallow the status. A bare "it did not work" is what made the
+        // CORS failure take a log dive to diagnose.
+        const status = (error as { context?: Response }).context?.status;
+        const detail = payload.detail ?? payload.error ?? (status ? `HTTP ${status}` : null);
         throw new Error(
-          payload.detail
-            ? `The message could not be sent: ${payload.detail}`
-            : "The message could not be sent. Try again in a moment.",
+          detail
+            ? `The message could not be sent (${detail}).`
+            : "The message could not be sent.",
         );
+      }
     }
   }
 
