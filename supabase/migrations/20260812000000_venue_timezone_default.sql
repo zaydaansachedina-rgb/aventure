@@ -29,26 +29,24 @@
 alter table public.venues
   alter column timezone set default 'America/Toronto';
 
--- ---- Existing rows -----------------------------------------------------------
--- Guarded on the old value, so a venue that genuinely is in Eastern US and was
--- set deliberately is only touched if it never said anything more specific than
--- the default it inherited. There is no column recording whether the value was
--- chosen or defaulted, so those two cases are indistinguishable here; a venue
--- that really is in New York would be relabelled to Toronto and would render
--- and compute identically, because the two zones agree on every instant. The
--- relabel is therefore recoverable and costs nothing to be wrong about, which
--- is why it is safe to run unconditionally.
+-- ---- Existing rows: deliberately not touched ---------------------------------
+-- This migration changes the default only. It does NOT backfill
+-- timezone = 'America/New_York' to Toronto, which was the first thing it tried.
 --
--- Expected to touch zero rows on the live project: it was seeded from the
--- onboarding wizard, which has always written Toronto. It exists so the column
--- default and the data behind it stop being able to disagree.
+-- The reasoning behind that backfill was that any New York row must have
+-- inherited the old default, since the onboarding wizard has always written
+-- Toronto. Checking the live project instead of assuming: every venue created
+-- through onboarding is already America/Toronto, and the only two New York rows
+-- are The Vault and Summit Boulders, the seed fixtures, which carry Greenpoint
+-- and Court St addresses and New York lat/lng. They are correctly New York.
 --
--- supabase/seed.sql is unaffected. It runs after every migration and names
--- 'America/New_York' explicitly for two Brooklyn fixtures, which is correct for
--- them: they carry Greenpoint and Court St addresses and New York lat/lng.
-update public.venues
-   set timezone = 'America/Toronto'
- where timezone = 'America/New_York';
+-- So the backfill had no wrong row to fix and one right row to break. There is
+-- no column recording whether a zone was chosen or inherited, and without that
+-- distinction a blanket UPDATE cannot tell "never set" from "set to Eastern on
+-- purpose". The default is the actual defect; the data behind it is fine.
+--
+-- If a venue is ever found on the wrong zone, fix that row, not every row that
+-- shares its value.
 
 comment on column public.venues.timezone is
   'IANA tz. Defaults to America/Toronto: the founding cohort is in the GTA. '
