@@ -111,62 +111,30 @@ dashboard stays owner-only. Phase 3 per `docs/product-spec.md` §13.
 
 Full plan: `~/.gstack/projects/zaydaansachedina-rgb-aventure/main-venue-doorbell-spacing-pricing-plan.md`
 
-### Doorbell end to end
+### Doorbell: SMS delivery
 
-**What:** Make the SMS doorbell actually reachable. The DB layer is done
-(`20260731020000_doorbell_token.sql`: `mint_doorbell_token`, `get_booking_by_token`,
-`respond_to_booking`) and `BookingRequestScreen` is live at the public route
-`/requests/:id`. Nothing reaches it, because nothing creates bookings.
+**What:** Everything except SMS has shipped. The matcher (`match_crew_request`,
+`ping_next_venue`, `expire_due_pings`), the `bookings.crew_request_id` link with
+ladder resolution when a venue accepts, the `dispatch-pings` Supabase Edge Function,
+and a pg_cron schedule running it every minute are all live and verified working in
+production, with delivery by email through Resend.
 
-Needs, in order: a real backend service (`api/src/index.ts` is 34 lines of
-`node:http` with an in-memory array and no Supabase client, plus a deploy target);
-a Twilio account and credentials; a matcher that writes `booking_offers`; a
-`bookings.crew_request_id` column so sibling offers can be cancelled when one venue
-accepts; and the crew app creating `crew_requests` against real venues.
+What remains is SMS specifically. Buying a phone number requires government ID
+verification, which this project is not doing. Every SMS provider runs the same check
+because the carriers require it, so there is no provider swap that gets around it.
 
-**Why:** This is the actual product gap. The venue dashboard has nothing to display
-and the doorbell has nothing to ring, regardless of how either is styled or priced.
+**Why:** Email reaches an owner at a desk. The doorbell is meant to reach a front-desk
+phone within minutes, and `docs/product-spec.md` §6 names SMS as the doorbell. Until
+that path exists, response latency depends on someone watching an inbox.
 
-**Context:** Split out of the spacing/pricing work at the 2026-08-04 premise gate.
-The three items shared no files and differed by roughly 10x in size; bundling meant
-two hours of work waiting on several days of it.
-
-**Effort:** L
-**Priority:** P1
-**Depends on:** A Twilio account, and a decision on where the backend runs.
-
-### DESIGN-SYSTEM.md §4 is a phone spec
-
-**What:** §4 gives card padding as 18px (16-20 range) and element gap as 12px. §5,
-immediately after, defines the device as 390x844. Two products read that one table:
-`apps/mobile` correctly, and `apps/venue` (a desktop dashboard) incorrectly.
-
-**Why:** Following it is what made the venue dashboard feel cramped. The venue app
-now uses 24/32px card padding, so the doc and the code disagree until this is fixed.
-Add a desktop column rather than leaving one table with two readings.
-
-**Effort:** S
-**Priority:** P3
-**Depends on:** None.
-
-### Settings "Save" does not save
-
-**What:** `useEditable.save()` in `apps/venue/src/screens/settings/SettingsScreen.tsx`
-sets a local baseline and flashes "Saved" for 2.2 seconds. It writes nothing to
-Supabase. Every section on V10 uses it: venue profile, doorbell number, availability,
-and (until 2026-08-05) offering prices.
-
-**Why:** This is worse than a missing feature. An owner changes their doorbell phone
-number, sees a confirmation, and drives home believing bookings will reach them. It
-is the one screen where silent failure is indistinguishable from success.
-
-**Context:** Found 2026-08-05 while wiring pricing components. The offerings section
-was made read-only rather than left lying; the other sections still lie. Fixing it
-needs write paths in `repo.ts` plus optimistic-update and error handling per section.
+**Context:** Split out of the spacing/pricing work at the 2026-08-04 premise gate. The
+rest of that split has since shipped; SMS is what is left of it. The blocker is
+identity verification, not engineering, so this will not move on effort alone.
 
 **Effort:** M
 **Priority:** P1
-**Depends on:** None.
+**Depends on:** A decision on ID verification, or a delivery channel that does not
+require it.
 
 ### Offering price editor (line items)
 
@@ -179,13 +147,14 @@ already in place, but no UI. A venue can only get pricing in via onboarding (one
 required item) or via Ryan doing it by hand. The second item a gym wants to add
 (shoe rental) has nowhere to go.
 
-**Context:** The settings section renders items read-only today. Blocked behind the
-save-does-not-save item above; building an editor on a fake save would ship the same
-lie with more surface.
+**Context:** The settings section renders items read-only today. This was blocked
+behind the save-does-not-save item, because building an editor on a fake save would
+have shipped the same lie with more surface. That fix landed 2026-08-06, so the
+blocker is gone and the read-only section is now the only thing in the way.
 
 **Effort:** M
 **Priority:** P2
-**Depends on:** "Settings Save does not save".
+**Depends on:** None. (Was "Settings Save does not save", fixed 2026-08-06.)
 
 ### Budget filter needs a budget to filter on
 
@@ -201,6 +170,85 @@ each. Filtering on a static price is wrong in both directions.
 
 **Effort:** M
 **Priority:** P2
-**Depends on:** The matcher (see "Doorbell end to end").
+**Depends on:** The matcher (see "Doorbell: SMS delivery").
+
+### Dashboard week grid has no empty state
+
+**What:** The "This week" card renders roughly 800px of empty grid for a venue with no
+bookings. The "Today" card directly beside it has a warm, well-written empty state for
+the same condition.
+
+**Why:** A new venue's first view of their own dashboard is a large blank table. This
+is not a missing idea, it is an inconsistency: the copy that handles this well already
+exists one card over.
+
+**Context:** Every venue passes through this state, and it is the only state they see
+until their first booking arrives, so it is a bigger share of the dashboard's real use
+than its size suggests.
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** None.
+
+### Onboarding accepts a nonsense daily capacity
+
+**What:** `venues.max_groups_per_day` carries only a `>= 1` CHECK, so a venue can enter
+123 during onboarding and nothing objects. The dashboard KPI then reads "0 of 123".
+
+**Why:** The KPI is meant to tell an owner how full their day is. Against a number
+nobody could ever hit, it reads as noise, and the owner learns to ignore the one number
+the dashboard leads with.
+
+**Context:** Live data already contains this, so a fix needs to handle existing rows,
+not just new ones. Needs a sane upper bound on the column plus a clearer field label,
+since 123 is more likely a misread of the question than a typo.
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** None.
+
+### Crew-read RLS is broader than a single crew needs
+
+**What:** `offerings_crew_read` and `offering_price_items_crew_read` grant SELECT to any
+authenticated user for every published venue.
+
+**Why:** That is intended, so a crew can see pricing. It also means a competing venue
+owner can bulk-read every other venue's prices in one API call. Prices are shown to
+crews anyway so they are not secret, but scoping reads to the venues actually being
+offered to that crew would be tighter.
+
+**Context:** This is a business call, not a bug. Nothing here is broken unless the
+answer to "is venue pricing public?" turns out to be no, in which case the policies
+need a join through the crew's own request rather than a blanket published filter.
+
+**Effort:** M
+**Priority:** P3
+**Depends on:** A decision about whether venue pricing is public.
 
 ## Completed
+
+### DESIGN-SYSTEM.md §4 was a phone spec — fixed 2026-08-12
+
+**What it was:** §4 gave one spacing table (card padding 18px, element gap 12px) while
+§5 immediately after defined the device as 390x844. Two products read that single
+table: `apps/mobile` correctly, and `apps/venue`, a desktop dashboard, incorrectly.
+Following it is what made the venue dashboard feel cramped in the first place.
+
+**What shipped:** §4 now carries an intro explaining the split, a shared radius and
+density table, the original mobile values unchanged, and a third table of the desktop
+values `apps/venue` actually uses: card padding 24px rising to 32px at `sm`+, page
+gutter 24/32px, and gaps of 8 / 16 / 24 / 32px. The doc and the code agree again.
+
+
+### Settings "Save" did not save — fixed 2026-08-06
+
+**What it was:** `useEditable.save()` in `apps/venue/src/screens/settings/SettingsScreen.tsx`
+set a local baseline and flashed "Saved" for 2.2 seconds without writing anything to
+Supabase. Every section on V10 used it. An owner could change their doorbell phone
+number, see a confirmation, and drive home believing bookings would reach them.
+
+**What shipped:** Venue basics, the availability day toggles and the bookings pause
+toggle all persist now. The offerings section was made read-only rather than left
+lying, since the editor it needs is still open work (see "Offering price editor").
+
+Found 2026-08-05 while wiring pricing components. Fixed 2026-08-06 in commit `2d7e0dd`.
