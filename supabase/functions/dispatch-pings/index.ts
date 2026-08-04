@@ -13,8 +13,9 @@
 // send.aventure.world and already sending auth mail. The day SMS becomes
 // possible, the change is the sendPing function below and nothing else.
 //
-// Invoked on a schedule. Because a scheduled function is reachable over HTTP
-// like any other, it refuses to run without a shared secret.
+// Invoked on a schedule. verify_jwt is off because pg_cron calls this with a
+// shared secret rather than a user JWT; the secret check below IS the auth, and
+// the function refuses to run without it.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -99,7 +100,9 @@ async function sendPing(p: Ping, link: string): Promise<string> {
 Deno.serve(async (req) => {
   // A scheduled function is still an HTTP endpoint. Without this, anyone who
   // learns the URL can drive the matcher and mail every venue in the GTA.
-  if (CRON_SECRET && req.headers.get("x-cron-secret") !== CRON_SECRET) {
+  // Fails CLOSED: no secret configured means nothing runs, rather than an
+  // unauthenticated endpoint that drives the matcher for anyone who finds it.
+  if (!CRON_SECRET || req.headers.get("x-cron-secret") !== CRON_SECRET) {
     return new Response(JSON.stringify({ error: "forbidden" }), {
       status: 403,
       headers: { "Content-Type": "application/json" },
