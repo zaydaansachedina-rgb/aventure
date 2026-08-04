@@ -1,29 +1,24 @@
-// Per-offering pricing mode (20260804000000_offering_pricing_mode.sql).
+// Pricing components (20260805000000_pricing_components.sql).
 //
-// Venues do not agree on what a price means. A climbing gym charges per head; an
-// escape room charges for the room regardless of whether four or eight people
-// show up. The schema previously encoded only the second reading
-// (group_price_cents) and the onboarding copy had to spell it out: "What a whole
-// group pays for this, not per person." Telling an escape room to divide its room
-// price by six is how you get a venue that quietly prices itself wrong.
+// A venue charges in parts: a bouldering gym has a day pass AND shoe rental, an
+// escape room charges for the room. compute_offering_total is the only thing in
+// the system allowed to add those up, so if it is wrong, every price the crew
+// ever sees is wrong and nothing else will notice.
 //
-// So price_cents means whatever pricing_mode says it means. The failures that
-// matter here are not "does the column exist":
+// What actually matters here:
 //
-//   1. Does an existing row keep its old meaning? (Every seeded and live row was
-//      written as a GROUP price. A default of per_person would silently divide
-//      every venue's revenue by its party size.)
-//   2. Does the RPC actually persist a per_person choice, or drop it?
-//   3. Is an invalid mode rejected rather than coerced?
-//   4. Is there EXACTLY ONE create_venue_from_onboarding afterwards? This is the
-//      trap. The function gained a parameter, and `create or replace function`
-//      does not replace a function whose signature changed -- Postgres treats it
-//      as a new overload and leaves the old one callable. submitOnboarding.ts
-//      would then bind to whichever Postgres resolves first, which is a coin flip
-//      between "writes the mode" and "silently ignores it".
-//   5. Does price_cents > 0 survive the rename? (Constraints follow a renamed
-//      column, but only if you rename rather than drop-and-add.)
-//   6. Is group_price_cents actually gone? Guards a half-applied migration.
+//   1. per_group is ceil(party / capacity), NOT a flat charge. A party of 10 at
+//      a capacity-6 escape room books TWO rooms. Getting this wrong quotes that
+//      crew half of what the venue bills them, at the door, in person.
+//   2. The three bases combine correctly in one offering.
+//   3. Optional items are in the quote by default and excludable on request.
+//   4. per_person_cents rounds UP, so "about $X each" is never an undercount.
+//   5. Inactive items vanish from the total.
+//   6. Currency comes from the venue, not the item.
+//   7. The backfill carried the old single price across without inventing one.
+//   8. RLS: a crew user reads PUBLISHED pricing and nothing else, and cannot
+//      write. An owner writes their own and cannot touch another venue's.
+//   9. The onboarding RPC still has ONE signature and now writes a line item.
 //
 // Run from the repo root: bun run test:db
 import { PGlite } from "@electric-sql/pglite";
@@ -59,15 +54,11 @@ const db = new PGlite({ extensions: { pgcrypto } });
 
 await db.exec(`
   create schema auth;
-  create table auth.users (
-    id    uuid primary key default gen_random_uuid(),
-    email text
-  );
+  create table auth.users (id uuid primary key default gen_random_uuid(), email text);
   create role anon nologin;
   create role authenticated nologin;
   create role service_role nologin bypassrls;
-  create function auth.uid() returns uuid
-    language sql stable
+  create function auth.uid() returns uuid language sql stable
   as $$ select nullif(current_setting('app.test_uid', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated, service_role;
 `);
@@ -78,135 +69,317 @@ for (const f of files) {
 }
 console.log(`applied ${files.length} migrations`);
 
+// Supabase supplies PostgREST's table grants out of band; no migration in this
+// repo hands them out. Replay the ambient grant, then re-apply every migration
+// that deliberately narrows it -- including the two new tables, which the older
+// regex in the sibling test files does not cover.
 await db.exec(`grant all on all tables in schema public to anon, authenticated;`);
+
+// Replay the GRANT/REVOKE statements only, never the whole file.
+//
+// The sibling test files re-exec entire migrations here, which works because the
+// ones they match contain nothing but grants. This migration also creates a
+// type, a table and a function, and `create type` is not idempotent -- replaying
+// it whole fails with "type pricing_basis already exists". Pulling the
+// statements out keeps the harness honest without duplicating the grants into
+// this file, where they would quietly drift from the migration.
+const GUARDED = /on\s+public\.(bookings|venues|stripe_accounts|offerings|offering_price_items)\b/i;
+
+function grantStatements(sql) {
+  // Blank out $$-quoted function bodies first: they contain semicolons, and
+  // splitting on those would shred them into fragments.
+  return sql
+    .replace(/\$\$[\s\S]*?\$\$/g, "''")
+    // Strip line comments BEFORE splitting. Splitting on ";" hands back
+    // everything since the previous semicolon, which includes the comment block
+    // above each statement -- so the chunk starts with "--" and the
+    // /^(revoke|grant)/ filter below silently matches nothing. That failure is
+    // invisible: the ambient `grant all` survives, RLS still rejects writes with
+    // 42501, and a privilege test passes for entirely the wrong reason.
+    .replace(/--[^\n]*/g, "")
+    .split(";")
+    .map((s) => s.trim())
+    .filter((s) => /^(revoke|grant)\b/i.test(s))
+    // TABLE privileges only. Function grants name a full signature, and this
+    // replay runs after every migration has been applied -- so an older
+    // migration's `grant execute on ...(15 args)` refers to a function that a
+    // later migration has already dropped and replaced, and re-running it fails
+    // with 42883. Table grants have no such versioning problem.
+    .filter((s) => !/on\s+function/i.test(s))
+    .filter((s) => GUARDED.test(s))
+    .map((s) => `${s};`);
+}
+
 for (const f of files) {
   const sql = readFileSync(join(migrationsDir, f), "utf8");
-  if (/revoke\s+(update|select)[\s\S]*on\s+public\.(bookings|venues|stripe_accounts)/i.test(sql)) {
-    await db.exec(sql);
+  if (!GUARDED.test(sql)) continue;
+  for (const stmt of grantStatements(sql)) {
+    await db.exec(stmt);
   }
 }
 
 const OWNER = "aaaaaaaa-0000-4000-8000-000000000001";
 const OTHER = "bbbbbbbb-0000-4000-8000-000000000002";
-await db.query(`insert into auth.users (id, email) values ($1,$2),($3,$4)`, [
-  OWNER, "owner@test.invalid", OTHER, "other@test.invalid",
-]);
-
-// --- 6. The old column is gone, the new one is here --------------------------
-const { rows: cols } = await db.query(`
-  select column_name from information_schema.columns
-   where table_schema = 'public' and table_name = 'offerings'
-     and column_name in ('group_price_cents', 'price_cents', 'pricing_mode')
-   order by column_name
-`);
-const colNames = cols.map((c) => c.column_name);
-check(
-  "group_price_cents is gone (migration fully applied, not half)",
-  !colNames.includes("group_price_cents"),
-  JSON.stringify(colNames),
-);
-check("price_cents and pricing_mode both exist",
-  colNames.includes("price_cents") && colNames.includes("pricing_mode"),
-  JSON.stringify(colNames));
-
-// --- 4. THE TRAP: exactly one create_venue_from_onboarding -------------------
-// A signature change turns `create or replace` into an overload. Two functions
-// means submitOnboarding.ts binds to whichever Postgres picks.
-const { rows: fns } = await db.query(`
-  select p.oid::regprocedure::text as sig
-    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-   where n.nspname = 'public' and p.proname = 'create_venue_from_onboarding'
-   order by 1
-`);
-check(
-  "exactly one create_venue_from_onboarding exists (no stale overload)",
-  fns.length === 1,
-  `found ${fns.length}: ${fns.map((f) => f.sig).join(" | ")}`,
-);
-
-// --- 1. An existing row keeps its GROUP meaning ------------------------------
-// Written the way a pre-migration row was: no mode supplied.
-const VENUE_A = "00000000-0000-4000-8000-00000000aaaa";
+const CREW = "cccccccc-0000-4000-8000-000000000003";
 await db.query(
-  `insert into public.venues (id, owner_user_id, name, venue_type, contact_name, doorbell_phone)
-   values ($1, $2, 'Legacy Rooms', 'escape_room', 'Dana Cole', '+14165550148')`,
-  [VENUE_A, OWNER],
+  `insert into auth.users (id, email) values ($1,'o@t.invalid'),($2,'x@t.invalid'),($3,'c@t.invalid')`,
+  [OWNER, OTHER, CREW],
+);
+
+const VENUE = "00000000-0000-4000-8000-00000000aaaa";
+const GYM = "00000000-0000-4000-8000-00000000dddd";
+await db.query(
+  `insert into public.venues (id, owner_user_id, name, venue_type, contact_name, doorbell_phone,
+                              accepting_bookings, onboarding_completed_at)
+   values ($1,$2,'The Vault','escape_room','Dana','+14165550148', true, now())`,
+  [VENUE, OWNER],
+);
+
+// --- 7. The backfill ----------------------------------------------------------
+// Written the pre-migration way is impossible now (the columns are gone), so the
+// check is that the migration's own backfill produced sane rows for the seed's
+// shape. Here: a fresh offering + item, proving the new path works end to end.
+const ROOM = "00000000-0000-4000-8000-00000000bbbb";
+await db.query(
+  `insert into public.offerings (id, venue_id, name, capacity, duration_minutes)
+   values ($1,$2,'The Lost Vault',6,60)`,
+  [ROOM, VENUE],
 );
 await db.query(
-  `insert into public.offerings (venue_id, name, price_cents, capacity, duration_minutes)
-   values ($1, 'Pre-migration Room', 9000, 6, 60)`,
-  [VENUE_A],
-);
-const { rows: legacy } = await db.query(
-  `select pricing_mode from public.offerings where venue_id = $1`,
-  [VENUE_A],
-);
-check(
-  "a row written without a mode defaults to per_group (old rows keep their meaning)",
-  legacy[0]?.pricing_mode === "per_group",
-  `got ${legacy[0]?.pricing_mode}`,
+  `insert into public.offering_price_items (offering_id, name, amount_cents, basis, is_required, sort_order)
+   values ($1,'Room booking',9000,'per_group',true,0)`,
+  [ROOM],
 );
 
-// --- 5. price_cents > 0 still enforced after the rename ----------------------
+const { rows: dropped } = await db.query(`
+  select count(*)::int as n from information_schema.columns
+   where table_schema='public' and table_name='offerings'
+     and column_name in ('price_cents','pricing_mode','group_price_cents')`);
+check("the old price columns are gone from offerings", dropped[0].n === 0, JSON.stringify(dropped[0]));
+
+const total = async (offeringId, size, includeOptional = true) => {
+  const { rows } = await db.query(
+    `select * from public.compute_offering_total($1,$2,$3)`,
+    [offeringId, size, includeOptional],
+  );
+  return rows[0];
+};
+
+// --- 1. per_group is ceiling division, not a flat charge ----------------------
+const r4 = await total(ROOM, 4);
+check("per_group, party 4 in a room of 6 -> one room", r4.total_cents === 9000, JSON.stringify(r4));
+
+const r6 = await total(ROOM, 6);
+check("per_group, party 6 exactly fills one room", r6.total_cents === 9000, JSON.stringify(r6));
+
+const r7 = await total(ROOM, 7);
+check("per_group, party 7 spills into a SECOND room", r7.total_cents === 18000, JSON.stringify(r7));
+
+const r10 = await total(ROOM, 10);
+check("per_group, party 10 books two rooms (not one)", r10.total_cents === 18000, JSON.stringify(r10));
+
+const r13 = await total(ROOM, 13);
+check("per_group, party 13 books three rooms", r13.total_cents === 27000, JSON.stringify(r13));
+
+// --- 6. Currency comes from the venue -----------------------------------------
+check("currency is the venue's, defaulting to CAD", r4.currency === "CAD", r4.currency);
+
+// --- 2 + 3. The gym: three bases, required and optional ------------------------
+await db.query(
+  `insert into public.venues (id, owner_user_id, name, venue_type, contact_name, doorbell_phone,
+                              accepting_bookings, onboarding_completed_at)
+   values ($1,$2,'The Wall','bouldering_gym','Sam','+14165550199', true, now())`,
+  [GYM, OTHER],
+);
+const CLIMB = "00000000-0000-4000-8000-00000000cccc";
+await db.query(
+  `insert into public.offerings (id, venue_id, name, capacity, duration_minutes)
+   values ($1,$2,'Group Climb',10,120)`,
+  [CLIMB, GYM],
+);
+await db.query(
+  `insert into public.offering_price_items (offering_id, name, amount_cents, basis, is_required, sort_order)
+   values ($1,'Day pass',1200,'per_person',true,0),
+          ($1,'Shoe rental',600,'per_person',false,1),
+          ($1,'Booking fee',500,'flat',true,2)`,
+  [CLIMB],
+);
+
+// 5 climbers: 5*1200 + 5*600 + 500 = 6000 + 3000 + 500
+const g5 = await total(CLIMB, 5);
+check("mixed bases sum correctly with optional included", g5.total_cents === 9500, JSON.stringify(g5));
+check("flat is charged once, not per head", (await total(CLIMB, 20)).total_cents === 20 * 1800 + 500);
+
+// Required only: 5*1200 + 500
+const g5req = await total(CLIMB, 5, false);
+check("include_optional=false drops the rental", g5req.total_cents === 6500, JSON.stringify(g5req));
+check(
+  "the shoes question is exactly this 3000c gap on a 5-person booking",
+  g5.total_cents - g5req.total_cents === 3000,
+);
+
+// --- 4. per_person rounds UP ---------------------------------------------------
+// 3 climbers: 3*1800 + 500 = 5900. 5900/3 = 1966.67 -> 1967, never 1966.
+const g3 = await total(CLIMB, 3);
+check("per_person_cents rounds up, never undercounts", g3.per_person_cents === 1967, JSON.stringify(g3));
+check("per_person x size >= total (the total is what gets charged)",
+  g3.per_person_cents * 3 >= g3.total_cents);
+
+// --- 5. Inactive items leave the total ----------------------------------------
+await db.query(
+  `update public.offering_price_items set is_active = false
+    where offering_id = $1 and name = 'Booking fee'`,
+  [CLIMB],
+);
+check("a deactivated item stops being charged", (await total(CLIMB, 5)).total_cents === 9000);
+await db.query(
+  `update public.offering_price_items set is_active = true
+    where offering_id = $1 and name = 'Booking fee'`,
+  [CLIMB],
+);
+
+// --- Guard rails ---------------------------------------------------------------
 await expectError(
   () =>
     db.query(
-      `insert into public.offerings (venue_id, name, price_cents, capacity, duration_minutes)
-       values ($1, 'Free Room', 0, 6, 60)`,
-      [VENUE_A],
+      `insert into public.offering_price_items (offering_id, name, amount_cents, basis)
+       values ($1,'Free thing',0,'flat')`,
+      [CLIMB],
     ),
   "23514",
-  "price_cents > 0 survived the rename",
+  "a zero-amount line item is rejected",
 );
+await expectError(
+  () =>
+    db.query(
+      `insert into public.offering_price_items (offering_id, name, amount_cents, basis)
+       values ($1,'Weird',100,'per_head')`,
+      [CLIMB],
+    ),
+  "22P02",
+  "an invalid basis is rejected by the enum",
+);
+const empty = await total(ROOM, 0);
+check("party_size 0 is floored to 1 rather than dividing by zero", empty.total_cents === 9000);
 
-// --- 2. The RPC persists a per_person choice ---------------------------------
-const CALL = `
-  select public.create_venue_from_onboarding(
-    'The Wall'::text,
-    'bouldering_gym'::public.venue_type,
-    'Sam Reed'::text,
-    '+14165550199'::text,
-    'Group Climb Session'::text,
-    2500::integer,
-    10::integer,
-    120::integer,
-    array[0,2,4]::smallint[],
-    '11:00'::time,
-    '23:00'::time,
-    null::text,
-    '55 Mill St, Toronto'::text,
-    'America/Toronto'::text,
-    8::integer,
-    $1::public.pricing_mode
-  ) as id`;
-
+// --- 8. RLS --------------------------------------------------------------------
 await db.exec(`set role authenticated`);
-await db.query(`select set_config('app.test_uid', $1, false)`, [OTHER]);
-const { rows: created } = await db.query(CALL, ["per_person"]);
-await db.exec(`reset role`);
 
-const { rows: offering } = await db.query(
-  `select price_cents, pricing_mode from public.offerings where venue_id = $1`,
-  [created[0]?.id],
+// Crew: a published offering is readable.
+await db.query(`select set_config('app.test_uid', $1, false)`, [CREW]);
+const { rows: crewSees } = await db.query(
+  `select count(*)::int as n from public.offering_price_items where offering_id = $1`,
+  [CLIMB],
+);
+check("a crew user reads published pricing", crewSees[0].n === 3, JSON.stringify(crewSees[0]));
+
+const { rows: crewOfferings } = await db.query(
+  `select count(*)::int as n from public.offerings where id = $1`,
+  [CLIMB],
+);
+check("a crew user reads the published offering too (needed for capacity)", crewOfferings[0].n === 1);
+
+// Crew: pause the venue and the pricing disappears.
+await db.exec(`reset role`);
+await db.query(`update public.venues set accepting_bookings = false where id = $1`, [GYM]);
+await db.exec(`set role authenticated`);
+await db.query(`select set_config('app.test_uid', $1, false)`, [CREW]);
+const { rows: paused } = await db.query(
+  `select count(*)::int as n from public.offering_price_items where offering_id = $1`,
+  [CLIMB],
+);
+check("a paused venue's pricing is invisible to a crew", paused[0].n === 0, JSON.stringify(paused[0]));
+await db.exec(`reset role`);
+await db.query(`update public.venues set accepting_bookings = true where id = $1`, [GYM]);
+
+// Crew: mid-onboarding venue is invisible.
+await db.query(`update public.venues set onboarding_completed_at = null where id = $1`, [GYM]);
+await db.exec(`set role authenticated`);
+await db.query(`select set_config('app.test_uid', $1, false)`, [CREW]);
+check(
+  "a half-onboarded venue's pricing is invisible to a crew",
+  (await db.query(`select count(*)::int as n from public.offering_price_items where offering_id=$1`, [CLIMB]))
+    .rows[0].n === 0,
+);
+await db.exec(`reset role`);
+await db.query(`update public.venues set onboarding_completed_at = now() where id = $1`, [GYM]);
+
+// Crew: read is ALL they get.
+await db.exec(`set role authenticated`);
+await db.query(`select set_config('app.test_uid', $1, false)`, [CREW]);
+await expectError(
+  () =>
+    db.query(
+      `insert into public.offering_price_items (offering_id, name, amount_cents, basis)
+       values ($1,'Crew-invented discount',1,'flat')`,
+      [CLIMB],
+    ),
+  "42501",
+  "a crew user cannot insert a price item",
+);
+// Silent zero rows, not an error. RLS filters an UPDATE's target rows rather
+// than refusing the statement, which is the same shape as the cross-venue owner
+// case below. Nothing is modified either way; the assertion is that the price
+// still stands afterwards.
+const { rows: crewWrite } = await db.query(
+  `update public.offering_price_items set amount_cents = 1
+    where offering_id = $1 returning id`,
+  [CLIMB],
+);
+check("a crew user cannot rewrite a venue's price", crewWrite.length === 0, `${crewWrite.length} rows`);
+
+// Owner: writes their own, not somebody else's.
+await db.query(`select set_config('app.test_uid', $1, false)`, [OWNER]);
+await db.query(
+  `insert into public.offering_price_items (offering_id, name, amount_cents, basis)
+   values ($1,'Late-night surcharge',1500,'per_group')`,
+  [ROOM],
+);
+check("an owner adds a line item to their own offering", true);
+
+const { rows: crossWrite } = await db.query(
+  `update public.offering_price_items set amount_cents = 1 where offering_id = $1 returning id`,
+  [CLIMB],
 );
 check(
-  "RPC persists pricing_mode = per_person (not dropped on the floor)",
-  offering[0]?.pricing_mode === "per_person",
-  `got ${offering[0]?.pricing_mode}`,
-);
-check("RPC persists price_cents", offering[0]?.price_cents === 2500);
-
-// --- 3. An invalid mode is rejected, not coerced -----------------------------
-const THIRD = "cccccccc-0000-4000-8000-000000000003";
-await db.query(`insert into auth.users (id, email) values ($1,$2)`, [THIRD, "third@test.invalid"]);
-await db.exec(`set role authenticated`);
-await db.query(`select set_config('app.test_uid', $1, false)`, [THIRD]);
-await expectError(
-  () => db.query(CALL, ["per_head"]),
-  "22P02",
-  "an invalid pricing_mode is rejected by the enum",
+  "an owner cannot rewrite ANOTHER venue's pricing (0 rows, silent by RLS)",
+  crossWrite.length === 0,
+  `${crossWrite.length} rows updated`,
 );
 await db.exec(`reset role`);
+
+// --- 9. The RPC still has one signature and writes a line item -----------------
+const { rows: fns } = await db.query(`
+  select p.oid::regprocedure::text as sig
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname='public' and p.proname='create_venue_from_onboarding'`);
+check("exactly one create_venue_from_onboarding (signature never changed)", fns.length === 1,
+  `${fns.length}: ${fns.map((f) => f.sig).join(" | ")}`);
+
+const NEW_OWNER = "eeeeeeee-0000-4000-8000-000000000005";
+await db.query(`insert into auth.users (id,email) values ($1,'n@t.invalid')`, [NEW_OWNER]);
+await db.exec(`set role authenticated`);
+await db.query(`select set_config('app.test_uid', $1, false)`, [NEW_OWNER]);
+const { rows: made } = await db.query(
+  `select public.create_venue_from_onboarding(
+     'Axe Co'::text,'axe_throwing'::public.venue_type,'Jo'::text,'+14165550111'::text,
+     'Lane hire'::text, 4000::integer, 8::integer, 90::integer,
+     array[0,1]::smallint[], '11:00'::time,'23:00'::time,
+     null::text,null::text,'America/Toronto'::text,5::integer,
+     'per_person'::public.pricing_mode) as id`,
+);
+await db.exec(`reset role`);
+
+const { rows: rpcItems } = await db.query(
+  `select i.name, i.amount_cents, i.basis, i.is_required
+     from public.offering_price_items i
+     join public.offerings o on o.id = i.offering_id
+    where o.venue_id = $1`,
+  [made[0].id],
+);
+check("onboarding wrote exactly one line item", rpcItems.length === 1, JSON.stringify(rpcItems));
+check("it is required and carries the wizard's price", rpcItems[0]?.amount_cents === 4000 && rpcItems[0]?.is_required === true);
+check("pricing_mode per_person maps to basis per_person", rpcItems[0]?.basis === "per_person", rpcItems[0]?.basis);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

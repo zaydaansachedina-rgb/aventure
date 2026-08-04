@@ -111,22 +111,34 @@ values
 -- ---------------------------------------------------------------------------
 -- Offerings (money in integer cents)
 -- ---------------------------------------------------------------------------
--- Both pricing modes are seeded on purpose. The escape rooms charge for the room
--- (per_group); the gym charges per head (per_person). A seed that used only one
--- mode would let a display bug in the other ship unnoticed, since the dashboard
--- and settings screens branch on it.
---
--- The gym's 1200 x 10 comes to the same 12000 the group price used to be, so the
--- seeded booking amounts downstream still tell a coherent story.
 insert into public.offerings
-  (id, venue_id, name, price_cents, pricing_mode, capacity, duration_minutes, sort_order)
+  (id, venue_id, name, capacity, duration_minutes, sort_order)
 values
   ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1',
-   'The Lost Vault', 9000, 'per_group', 6, 60, 0),
+   'The Lost Vault', 6, 60, 0),
   ('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000c1',
-   'Prison Break',   8000, 'per_group', 8, 60, 1),
+   'Prison Break',   8, 60, 1),
   ('00000000-0000-0000-0000-0000000000d3', '00000000-0000-0000-0000-0000000000c2',
-   'Group Climb Session', 1200, 'per_person', 10, 120, 0);
+   'Group Climb Session', 10, 120, 0);
+
+-- All three bases and both required/optional are seeded on purpose, because a
+-- seed that only exercised one shape would let a bug in the others ship unseen.
+--
+-- The gym is the interesting one and the reason this table exists: a day pass
+-- plus a rental the crew may or may not need. It is the case that has no single
+-- correct price, and it should be sitting in front of anyone who opens the app.
+--
+-- The escape rooms are per_group, which is NOT "one flat charge" -- it is
+-- ceil(party_size / capacity). A party of 10 at The Lost Vault (capacity 6)
+-- books two rooms and pays 18000, not 9000.
+insert into public.offering_price_items
+  (offering_id, name, amount_cents, basis, is_required, condition_note, sort_order)
+values
+  ('00000000-0000-0000-0000-0000000000d1', 'Room booking', 9000, 'per_group', true, null, 0),
+  ('00000000-0000-0000-0000-0000000000d2', 'Room booking', 8000, 'per_group', true, null, 0),
+  ('00000000-0000-0000-0000-0000000000d3', 'Day pass',     1200, 'per_person', true, null, 0),
+  ('00000000-0000-0000-0000-0000000000d3', 'Shoe rental',   600, 'per_person', false,
+   'Waived if they bring their own shoes.', 1);
 
 -- ---------------------------------------------------------------------------
 -- Availability — Layer 1 (weekly hours). 0 = Monday ... 6 = Sunday.

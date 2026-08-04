@@ -21,7 +21,7 @@ import type {
   BookingStatus,
   NoteType,
   PayoutStatus,
-  PricingMode,
+  PricingBasis,
   StripeAccountStatus,
   VenueType,
 } from "@aventure/shared";
@@ -113,14 +113,23 @@ export interface AvailabilityRange {
   closesAt: string; // "23:00"
 }
 
+export interface PriceItemView {
+  id: string;
+  name: string;
+  amountCents: number;
+  basis: PricingBasis;
+  isRequired: boolean;
+  conditionNote: string | null;
+}
+
 export interface OfferingView {
   id: string;
   name: string;
-  priceCents: number;
-  pricingMode: PricingMode;
   capacity: number;
   durationMinutes: number;
   isActive: boolean;
+  /** Ordered by sort_order. Empty is possible: an offering can outlive its prices. */
+  priceItems: PriceItemView[];
 }
 
 export interface PayoutView {
@@ -391,21 +400,46 @@ export async function getAvailability(): Promise<AvailabilityRange[]> {
 export async function getOfferings(): Promise<OfferingView[]> {
   const { data, error } = await supabase
     .from("offerings")
-    .select("id, name, price_cents, pricing_mode, capacity, duration_minutes, is_active")
+    // One round trip, not N+1. PostgREST embeds the child rows through the
+    // foreign key, and the inner order() sorts them rather than leaving the
+    // display order to whatever the planner returns.
+    .select(
+      `id, name, capacity, duration_minutes, is_active,
+       offering_price_items (id, name, amount_cents, basis, is_required, condition_note, sort_order, is_active)`,
+    )
     .eq("is_active", true)
-    .order("sort_order", { ascending: true });
+    .eq("offering_price_items.is_active", true)
+    .order("sort_order", { ascending: true })
+    .order("sort_order", { referencedTable: "offering_price_items", ascending: true });
 
   if (error) throw new Error(error.message);
   return (data ?? []).map((o) => ({
     id: o.id,
     name: o.name,
-    priceCents: o.price_cents,
-    pricingMode: o.pricing_mode as PricingMode,
     capacity: o.capacity,
     durationMinutes: o.duration_minutes,
     isActive: o.is_active,
+    priceItems: ((o.offering_price_items ?? []) as PriceItemRow[]).map((i) => ({
+      id: i.id,
+      name: i.name,
+      amountCents: i.amount_cents,
+      basis: i.basis as PricingBasis,
+      isRequired: i.is_required,
+      conditionNote: i.condition_note,
+    })),
   }));
 }
+
+// No generated Database types in this repo yet, so the embedded rows come back
+// untyped and need a shape to land in.
+type PriceItemRow = {
+  id: string;
+  name: string;
+  amount_cents: number;
+  basis: string;
+  is_required: boolean;
+  condition_note: string | null;
+};
 
 // getEarnings is deliberately NOT wired to live data yet.
 //

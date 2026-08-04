@@ -8,8 +8,8 @@ import { Link, useLocation } from "react-router-dom";
 import { Button, cn } from "@aventure/shared/design";
 import { useAsync } from "../../lib/useAsync.js";
 import { getVenue, getOfferings, getAvailability } from "../../data/repo.js";
-import { formatMoney, formatOfferingPrice, groupTotalCents } from "../../lib/format.js";
-import type { PricingMode } from "@aventure/shared";
+import type { OfferingView } from "../../data/repo.js";
+import { formatPriceItem } from "../../lib/format.js";
 import { Card } from "../../components/ui.js";
 import { Field } from "../../onboarding/components/Field.js";
 
@@ -257,87 +257,59 @@ function VenueBasicsSection({
 }
 
 // ---- Offerings and prices ---------------------------------------------------
-interface OfferingDraft {
-  id: string;
-  name: string;
-  priceCents: number;
-  pricingMode: PricingMode;
-  capacity: number;
-}
-
-function OfferingsSection({
-  offerings,
-}: {
-  offerings:
-    | { id: string; name: string; priceCents: number; pricingMode: PricingMode; capacity: number }[]
-    | null;
-}) {
-  const loaded: OfferingDraft[] | null = offerings
-    ? offerings.map((o) => ({
-        id: o.id,
-        name: o.name,
-        priceCents: o.priceCents,
-        pricingMode: o.pricingMode,
-        capacity: o.capacity,
-      }))
-    : null;
-  const { draft, dirty, justSaved, update, save } = useEditable(loaded);
-
-  function patch(id: string, next: Partial<OfferingDraft>) {
-    if (!draft) return;
-    update(draft.map((o) => (o.id === id ? { ...o, ...next } : o)));
-  }
-
+//
+// Read-only, and honestly so. The previous version had editable price and
+// capacity fields wired to useEditable, whose save() sets a local baseline and
+// flashes "Saved" without writing a single byte to Supabase. An owner could
+// change their price, see the confirmation, reload, and find the old number.
+// Showing the truth beats a control that lies.
+//
+// A real editor has to handle a variable number of line items per offering, each
+// with a basis and a required flag, which is its own piece of work. Logged in
+// TODOS.md.
+function OfferingsSection({ offerings }: { offerings: OfferingView[] | null }) {
   return (
     <SectionCard
       title="Offerings and prices"
       description="The experiences you run, what they cost, and how many fit."
-      dirty={dirty}
-      justSaved={justSaved}
-      onSave={save}
     >
-      {draft ? (
+      {offerings ? (
         <div className="flex flex-col divide-y divide-divider">
-          {draft.map((o, i) => (
+          {offerings.map((o, i) => (
             <div key={o.id} className={cn("flex flex-col gap-3", i === 0 ? "pb-4" : "py-4")}>
-              <p className="font-medium text-ink">{o.name}</p>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field
-                  // The label carries the mode, so the number in the box is never
-                  // ambiguous. Without it an owner editing "$25" cannot tell
-                  // whether they are looking at a head rate or a room rate.
-                  label={
-                    o.pricingMode === "per_person"
-                      ? "Price per person (dollars)"
-                      : "Price for the whole group (dollars)"
-                  }
-                  type="number"
-                  min={0}
-                  inputMode="numeric"
-                  value={String(o.priceCents / 100)}
-                  onChange={(e) =>
-                    patch(o.id, {
-                      priceCents: Math.round((parseFloat(e.target.value) || 0) * 100),
-                    })
-                  }
-                />
-                <Field
-                  label="Capacity"
-                  type="number"
-                  min={1}
-                  inputMode="numeric"
-                  value={String(o.capacity)}
-                  onChange={(e) =>
-                    patch(o.id, { capacity: Math.max(1, parseInt(e.target.value, 10) || 1) })
-                  }
-                />
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="font-medium text-ink">{o.name}</p>
+                <p className="shrink-0 text-xs text-muted-dark">
+                  up to {o.capacity} · {o.durationMinutes} min
+                </p>
               </div>
-              <p className="text-xs text-muted-dark">
-                {formatOfferingPrice(o.priceCents, o.pricingMode, o.capacity)}
-                {o.pricingMode === "per_person"
-                  ? `, so ${formatMoney(groupTotalCents(o.priceCents, o.pricingMode, o.capacity))} for a full group.`
-                  : "."}
-              </p>
+
+              {o.priceItems.length > 0 ? (
+                <ul className="flex flex-col gap-2">
+                  {o.priceItems.map((item) => (
+                    <li key={item.id} className="flex flex-col gap-0.5">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-sm text-ink">
+                          {item.name}
+                          {item.isRequired ? null : (
+                            <span className="ml-2 rounded-full bg-secondary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-secondary">
+                              optional
+                            </span>
+                          )}
+                        </span>
+                        <span className="shrink-0 text-sm tabular-nums text-ink">
+                          {formatPriceItem(item.amountCents, item.basis, o.capacity)}
+                        </span>
+                      </div>
+                      {item.conditionNote ? (
+                        <span className="text-xs text-muted-dark">{item.conditionNote}</span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-muted-dark">No pricing set yet.</p>
+              )}
             </div>
           ))}
           <div className="pt-4">

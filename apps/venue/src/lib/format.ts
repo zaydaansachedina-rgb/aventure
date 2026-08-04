@@ -1,6 +1,6 @@
 // Formatting helpers. Times render in the venue's local zone (load-bearing:
 // V5/V7/V8 all show venue-local clock times).
-import type { PricingMode } from "@aventure/shared";
+import type { PricingBasis } from "@aventure/shared";
 
 const VENUE_TZ = "America/New_York";
 
@@ -11,37 +11,31 @@ export function formatMoney(cents: number): string {
     : `$${dollars.toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
 }
 
-// The single place that knows how to read priceCents. Every screen that shows an
-// offering price goes through here, so a venue that charges per head never sees
-// its rate presented as a group total.
+// Describes ONE line item. Deliberately does not add anything up.
 //
-// Capacity is what makes the per-person case readable: "$25 per person" alone
-// leaves the owner doing mental arithmetic to check they typed the right number,
-// which is exactly the mistake this model exists to prevent.
-export function formatOfferingPrice(
-  priceCents: number,
-  mode: PricingMode,
+// public.compute_offering_total(offering_id, party_size) is the only thing in the
+// system allowed to total a price, because the answer depends on party size and
+// on ceiling division that has to match the number the venue actually bills. A
+// second implementation here would be a second source of truth, and the two
+// would drift the first time either changed. Any screen that needs a total calls
+// the RPC.
+export function formatPriceItem(
+  amountCents: number,
+  basis: PricingBasis,
   capacity?: number,
 ): string {
-  if (mode === "per_person") {
-    return capacity
-      ? `${formatMoney(priceCents)} per person, up to ${capacity}`
-      : `${formatMoney(priceCents)} per person`;
+  const money = formatMoney(amountCents);
+  switch (basis) {
+    case "per_person":
+      return `${money} per person`;
+    case "per_group":
+      // Naming the capacity is what makes this honest: without it, "$90 per
+      // group" reads as the price for any group, and a party of ten is quoted
+      // half of what they will be charged.
+      return capacity ? `${money} per group of up to ${capacity}` : `${money} per group`;
+    case "flat":
+      return `${money} per booking`;
   }
-  return capacity
-    ? `${formatMoney(priceCents)} for up to ${capacity}`
-    : `${formatMoney(priceCents)} per group`;
-}
-
-// What a party of this size actually pays. The venue app does not write booking
-// amounts today (the matcher will), but onboarding and settings both need to show
-// the owner the total their pricing produces.
-export function groupTotalCents(
-  priceCents: number,
-  mode: PricingMode,
-  partySize: number,
-): number {
-  return mode === "per_person" ? priceCents * partySize : priceCents;
 }
 
 export function formatTime(iso: string, tz: string = VENUE_TZ): string {

@@ -201,19 +201,43 @@ export interface VenueInvite {
 // Offerings (supabase/migrations/20260626120200_offerings.sql)
 // ============================================================================
 
-// How to read priceCents. An escape room charges for the room whatever the party
-// size; a bouldering gym charges per head. Storing only one reading forced the
-// onboarding form to disambiguate in copy, which does not survive contact with a
-// venue that prices the other way.
+// The onboarding wizard's two-option vocabulary, and the RPC parameter type.
+// Deliberately narrower than PricingBasis: signup asks for the venue's main
+// price, and booking fees get added later in settings.
 export type PricingMode = "per_person" | "per_group";
 
-// One experience a venue runs. V2 captures name + price + capacity + duration.
+// How to read a line item's amount.
+//   per_person  amount x party_size
+//   per_group   amount x ceil(party_size / capacity)  -- the ROOM, lane, bay
+//   flat        amount x 1                            -- booking fee, cleaning
+//
+// per_group is NOT "charge once". A party of 10 at a capacity-6 escape room
+// books two rooms and pays twice.
+export type PricingBasis = "per_person" | "per_group" | "flat";
+
+// One component of an offering's price. A bouldering gym has a day pass AND a
+// shoe rental; folding those into one number forces the venue to either
+// overquote or ask for money at the door.
+export interface OfferingPriceItem {
+  id: ID;
+  offeringId: ID;
+  name: string; // "Day pass", "Shoe rental"
+  amountCents: number;
+  basis: PricingBasis;
+  isRequired: boolean;
+  /** Display only. Never read by the total; see compute_offering_total. */
+  conditionNote: string | null;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+// One experience a venue runs. Price lives in OfferingPriceItem, not here:
+// public.compute_offering_total(offering_id, party_size) is the only thing
+// allowed to add those up, because the answer depends on party size.
 export interface Offering {
   id: ID;
   venueId: ID;
   name: string; // "The Lost Vault"
-  priceCents: number; // per head or per group, per pricingMode
-  pricingMode: PricingMode;
   capacity: number;
   durationMinutes: number; // drives V5 slot length and bookings.endsAt
   isActive: boolean; // soft delete: bookings keep history

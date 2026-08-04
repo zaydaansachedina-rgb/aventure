@@ -149,4 +149,58 @@ Add a desktop column rather than leaving one table with two readings.
 **Priority:** P3
 **Depends on:** None.
 
+### Settings "Save" does not save
+
+**What:** `useEditable.save()` in `apps/venue/src/screens/settings/SettingsScreen.tsx`
+sets a local baseline and flashes "Saved" for 2.2 seconds. It writes nothing to
+Supabase. Every section on V10 uses it: venue profile, doorbell number, availability,
+and (until 2026-08-05) offering prices.
+
+**Why:** This is worse than a missing feature. An owner changes their doorbell phone
+number, sees a confirmation, and drives home believing bookings will reach them. It
+is the one screen where silent failure is indistinguishable from success.
+
+**Context:** Found 2026-08-05 while wiring pricing components. The offerings section
+was made read-only rather than left lying; the other sections still lie. Fixing it
+needs write paths in `repo.ts` plus optimistic-update and error handling per section.
+
+**Effort:** M
+**Priority:** P1
+**Depends on:** None.
+
+### Offering price editor (line items)
+
+**What:** Let a venue add, edit, reorder and deactivate `offering_price_items` from
+settings: name, amount, basis (per person / per group / flat), required flag,
+condition note.
+
+**Why:** Pricing components shipped 2026-08-05 with owner-write RLS and grants
+already in place, but no UI. A venue can only get pricing in via onboarding (one
+required item) or via Ryan doing it by hand. The second item a gym wants to add
+(shoe rental) has nowhere to go.
+
+**Context:** The settings section renders items read-only today. Blocked behind the
+save-does-not-save item above; building an editor on a fake save would ship the same
+lie with more surface.
+
+**Effort:** M
+**Priority:** P2
+**Depends on:** "Settings Save does not save".
+
+### Budget filter needs a budget to filter on
+
+**What:** `crew_requests` has no budget column, and `(quest)/budget.tsx` in the mobile
+app is a range picker that persists nothing. Matching cannot filter on price until
+both exist.
+
+**Why:** When it is built, the filter must compare against
+`compute_offering_total(offering_id, party_size).per_person_cents` for the ACTUAL
+party size, never a stored number. With `per_group` items the per-head cost moves
+with group size: eight people splitting a $90 room is $11.25 each, two people is $45
+each. Filtering on a static price is wrong in both directions.
+
+**Effort:** M
+**Priority:** P2
+**Depends on:** The matcher (see "Doorbell end to end").
+
 ## Completed
