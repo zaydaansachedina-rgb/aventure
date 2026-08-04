@@ -182,14 +182,20 @@ function PendingState({
       </p>
 
       {request.requestExpiresAt ? (
-        <Countdown expiresAt={request.requestExpiresAt} />
+        <Countdown expiresAt={request.requestExpiresAt} tz={request.venueTimezone} />
       ) : null}
 
       <dl className="mt-1 flex flex-col">
         <DetailRow label="Experience" value={request.offeringName} />
+        {/* The venue's own clock, from the token payload. This screen opens on a
+            front-desk phone that may be set to anything, and "Friday, 7:00 PM"
+            has to mean 7pm at THIS venue or the wrong booking gets accepted. */}
         <DetailRow
           label="Date and time"
-          value={`${formatDayLong(request.startsAt)}, ${formatTime(request.startsAt)}`}
+          value={`${formatDayLong(request.startsAt, request.venueTimezone)}, ${formatTime(
+            request.startsAt,
+            request.venueTimezone,
+          )}`}
         />
         <DetailRow
           label="Group size"
@@ -242,8 +248,8 @@ function AcceptedState({
         </h2>
         <p className="mx-auto mt-2 max-w-[42ch] text-[15px] text-muted-dark">
           {request.crewLeaderName} and a group of {request.partySize} are confirmed for{" "}
-          {request.offeringName} on {formatDayLong(request.startsAt)} at{" "}
-          {formatTime(request.startsAt)}.
+          {request.offeringName} on {formatDayLong(request.startsAt, request.venueTimezone)} at{" "}
+          {formatTime(request.startsAt, request.venueTimezone)}.
         </p>
 
         {confirmation ? (
@@ -329,7 +335,7 @@ function DeclinedState() {
 
 // ---- Pieces ----------------------------------------------------------------
 
-function Countdown({ expiresAt }: { expiresAt: string }) {
+function Countdown({ expiresAt, tz }: { expiresAt: string; tz: string }) {
   const remaining = useCountdown(expiresAt);
   const done = remaining === "expired";
 
@@ -362,7 +368,8 @@ function Countdown({ expiresAt }: { expiresAt: string }) {
               <span className="tabular-nums">{remaining}</span> left to respond
             </p>
             <p className="mt-1 text-[12.5px] leading-snug text-muted-dark">
-              Respond by {formatDayLong(expiresAt)} at {formatTime(expiresAt)}. If you do not,
+              Respond by {formatDayLong(expiresAt, tz)} at {formatTime(expiresAt, tz)}. If you do
+              not,
               we route this crew to the next venue so they never wait.
             </p>
           </>

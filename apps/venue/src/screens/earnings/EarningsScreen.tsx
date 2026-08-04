@@ -111,6 +111,14 @@ function EarningsBody({ data }: { data: EarningsSummary }) {
               {data.payouts.map((p) => (
                 <li key={p.id} className="flex items-center gap-4 px-5 py-4">
                   <div className="min-w-0 flex-1">
+                    {/* The one formatter in this app still on the fallback zone.
+                        EarningsBody is unreachable today: getEarnings() returns
+                        null unconditionally until there is a payments
+                        integration, so this list never renders. Loading the
+                        venue row here would buy a query on every Earnings view
+                        to date rows that do not exist. Pass the venue's timezone
+                        in the same change that wires getEarnings to payouts;
+                        a payout date in the wrong zone can be off by a day. */}
                     <p className="font-semibold text-ink">{formatDay(p.paidAt ?? p.initiatedAt)}</p>
                     <p className="truncate text-sm text-muted-dark">
                       {p.bookingReference ? `Booking ${p.bookingReference}` : "Multiple bookings"}

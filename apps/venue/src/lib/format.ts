@@ -2,7 +2,24 @@
 // V5/V7/V8 all show venue-local clock times).
 import type { PricingBasis } from "@aventure/shared";
 
-const VENUE_TZ = "America/New_York";
+// The FALLBACK. Not the answer.
+//
+// The answer is venues.timezone, carried on VenueSummary and on the doorbell's
+// token payload, and every function below takes it as an argument. This constant
+// is only what renders when a caller genuinely has no venue loaded yet, and it
+// is Toronto because the founding cohort is in the GTA, not because Toronto is
+// right for any particular venue.
+//
+// It was America/New_York until 2026-08-12 and produced no visible bug, which is
+// exactly why it lasted: Toronto and New York share DST rules, so the offsets
+// agree to the minute and no caller ever noticed it was not passing a timezone.
+// The first venue outside Eastern would have seen every time on their own
+// calendar shifted, with nothing in the app admitting why.
+//
+// Passing `undefined` here is deliberate and typechecks: a screen can hand over
+// `venue.data?.timezone` while the venue row is still in flight and get the
+// fallback for the one frame before the real zone arrives.
+export const VENUE_TZ = "America/Toronto";
 
 export function formatMoney(cents: number): string {
   const dollars = cents / 100;

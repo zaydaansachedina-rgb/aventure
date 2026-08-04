@@ -51,8 +51,12 @@ export function CalendarScreen() {
     return () => clearInterval(id);
   }, []);
 
-  const week = useMemo(() => computeWeek(nowMs), [nowMs]);
-  const nowFrac = venueFractionalHour(new Date(nowMs));
+  // The grid's columns and the now-line are placed in the VENUE's zone, not the
+  // browser's. Undefined for the frame before the venue row lands; WeekGrid
+  // falls back for that frame rather than rendering an empty week.
+  const tz = venue.data?.timezone;
+  const week = useMemo(() => computeWeek(nowMs, tz), [nowMs, tz]);
+  const nowFrac = venueFractionalHour(new Date(nowMs), tz);
 
   function toggleDay(dayOfWeek: number) {
     setHours((prev) =>
@@ -260,6 +264,7 @@ export function CalendarScreen() {
             blocked={blocked}
             bookings={bookings.data ?? []}
             nowFrac={nowFrac}
+            tz={tz}
           />
         </Card>
       </div>

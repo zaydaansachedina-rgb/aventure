@@ -5,7 +5,7 @@
 // can't visually drift apart the way the Dashboard did before this rebuild.
 import { cn } from "@aventure/shared/design";
 import type { BookingSummary } from "../data/repo.js";
-import { formatTime } from "../lib/format.js";
+import { VENUE_TZ, formatTime } from "../lib/format.js";
 
 const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -16,13 +16,17 @@ export const ROW = 48; // px per hour
 export const TOTAL = (CAL_END - CAL_START) * ROW;
 
 // ---- Time helpers -----------------------------------------------------------
-
-const TZ = "America/New_York";
+//
+// Every one of these takes the venue's IANA zone. This grid decides which COLUMN
+// a booking lands in and how far down the column it sits, so a wrong zone here
+// is not a mislabelled clock, it is a 7pm booking drawn on the wrong evening.
+// `tz` defaults to format.ts's fallback for the frame before the venue row
+// resolves; see the comment on VENUE_TZ.
 
 // Venue-local calendar date as "YYYY-MM-DD".
-export function venueYmd(d: Date): string {
+export function venueYmd(d: Date, tz: string = VENUE_TZ): string {
   return new Intl.DateTimeFormat("en-CA", {
-    timeZone: TZ,
+    timeZone: tz,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -30,9 +34,9 @@ export function venueYmd(d: Date): string {
 }
 
 // Venue-local hour as a float (e.g. 18.5 for 6:30 PM), for grid placement.
-export function venueFractionalHour(d: Date): number {
+export function venueFractionalHour(d: Date, tz: string = VENUE_TZ): number {
   const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: TZ,
+    timeZone: tz,
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
@@ -73,8 +77,8 @@ export interface WeekDay {
   isToday: boolean;
 }
 
-export function computeWeek(nowMs: number): { todayYmd: string; days: WeekDay[] } {
-  const todayYmd = venueYmd(new Date(nowMs));
+export function computeWeek(nowMs: number, tz: string = VENUE_TZ): { todayYmd: string; days: WeekDay[] } {
+  const todayYmd = venueYmd(new Date(nowMs), tz);
   const [ty, tm, td] = todayYmd.split("-").map(Number);
   const anchor = new Date(Date.UTC(ty ?? 2026, (tm ?? 1) - 1, td ?? 1, 12));
   const mon0 = (anchor.getUTCDay() + 6) % 7; // 0 = Mon
@@ -128,12 +132,15 @@ export function WeekGrid({
   blocked,
   bookings,
   nowFrac,
+  tz,
 }: {
   days: WeekDay[];
   hours: DayHours[];
   blocked: string[];
   bookings: BookingSummary[];
   nowFrac: number;
+  /** venues.timezone. Undefined only while the venue row is still loading. */
+  tz?: string;
 }) {
   return (
     <div className="overflow-x-auto px-3 pb-4 pt-1">
@@ -194,6 +201,7 @@ export function WeekGrid({
                 blocked={isBlocked}
                 bookings={bookings}
                 nowFrac={nowFrac}
+                tz={tz}
               />
             );
           })}
@@ -209,12 +217,14 @@ function DayColumn({
   blocked,
   bookings,
   nowFrac,
+  tz,
 }: {
   day: WeekDay;
   hours: DayHours;
   blocked: boolean;
   bookings: BookingSummary[];
   nowFrac: number;
+  tz?: string;
 }) {
   const closed = !hours.open || blocked;
   const openH = parseHmm(hours.opensAt);
@@ -225,7 +235,9 @@ function DayColumn({
   const botStart = Math.max(CAL_START, Math.min(closeH, CAL_END));
   const botShade = Math.max(0, CAL_END - botStart) * ROW;
 
-  const dayBookings = closed ? [] : bookings.filter((b) => venueYmd(new Date(b.startsAt)) === day.ymd);
+  const dayBookings = closed
+    ? []
+    : bookings.filter((b) => venueYmd(new Date(b.startsAt), tz) === day.ymd);
 
   return (
     <div
@@ -258,7 +270,7 @@ function DayColumn({
           ) : null}
 
           {dayBookings.map((b) => (
-            <BookingBlock key={b.id} booking={b} />
+            <BookingBlock key={b.id} booking={b} tz={tz} />
           ))}
 
           {day.isToday && nowFrac >= CAL_START && nowFrac <= CAL_END ? (
@@ -275,9 +287,9 @@ function DayColumn({
   );
 }
 
-function BookingBlock({ booking }: { booking: BookingSummary }) {
-  const startFrac = venueFractionalHour(new Date(booking.startsAt));
-  const endFrac = booking.endsAt ? venueFractionalHour(new Date(booking.endsAt)) : startFrac + 1;
+function BookingBlock({ booking, tz }: { booking: BookingSummary; tz?: string }) {
+  const startFrac = venueFractionalHour(new Date(booking.startsAt), tz);
+  const endFrac = booking.endsAt ? venueFractionalHour(new Date(booking.endsAt), tz) : startFrac + 1;
 
   const top = (Math.max(CAL_START, startFrac) - CAL_START) * ROW;
   const rawHeight = (Math.min(CAL_END, endFrac) - Math.max(CAL_START, startFrac)) * ROW;
@@ -293,10 +305,10 @@ function BookingBlock({ booking }: { booking: BookingSummary }) {
         isPending ? "border-primary bg-primary/[0.14]" : "border-secondary bg-secondary/[0.12]",
       )}
       style={{ top, height }}
-      title={`${formatTime(booking.startsAt)} · ${booking.offeringName} · ${booking.partySize} guests`}
+      title={`${formatTime(booking.startsAt, tz)} · ${booking.offeringName} · ${booking.partySize} guests`}
     >
       <div className="flex items-center gap-1 text-[11px] font-bold leading-tight text-ink">
-        <span>{formatTime(booking.startsAt)}</span>
+        <span>{formatTime(booking.startsAt, tz)}</span>
         {isPending ? (
           <span className="ml-auto rounded-full border border-primary/50 px-1 text-[8px] font-bold uppercase tracking-wide text-primary-dark">
             New
