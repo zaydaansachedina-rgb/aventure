@@ -350,6 +350,87 @@ export async function setDayOpen(
   if (error) throw new Error(error.message);
 }
 
+// ---- Offerings and their price items ----------------------------------------
+//
+// RLS scopes every one of these to the caller's own venue through
+// offering_price_items_owner and offerings_all, and none of them takes a venue
+// id: a caller who supplies someone else's offering id gets zero rows rather
+// than an error, which is the same shape as every other write here.
+
+export type PriceItemPatch = {
+  name: string;
+  amountCents: number;
+  basis: PricingBasis;
+  isRequired: boolean;
+  conditionNote: string | null;
+};
+
+function assertPriceItem(patch: PriceItemPatch): void {
+  // Checked here as well as by the CHECK constraint, because a constraint
+  // violation surfaces as a Postgres error string that means nothing to a venue
+  // owner. The database is the guarantee; this is the sentence they read.
+  if (!patch.name.trim()) throw new Error("Give this line item a name, like Day pass or Shoe rental.");
+  if (!Number.isFinite(patch.amountCents) || patch.amountCents <= 0) {
+    throw new Error("Enter an amount greater than zero.");
+  }
+}
+
+export async function createPriceItem(offeringId: string, patch: PriceItemPatch): Promise<void> {
+  assertPriceItem(patch);
+  const { error } = await supabase.from("offering_price_items").insert({
+    offering_id: offeringId,
+    name: patch.name.trim(),
+    amount_cents: patch.amountCents,
+    basis: patch.basis,
+    is_required: patch.isRequired,
+    condition_note: patch.conditionNote?.trim() || null,
+    // Appended, not inserted at the top. A venue reading their own price list
+    // expects the thing they just added at the bottom of it.
+    sort_order: Math.floor(Date.now() / 1000),
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function updatePriceItem(id: string, patch: PriceItemPatch): Promise<void> {
+  assertPriceItem(patch);
+  const { error } = await supabase
+    .from("offering_price_items")
+    .update({
+      name: patch.name.trim(),
+      amount_cents: patch.amountCents,
+      basis: patch.basis,
+      is_required: patch.isRequired,
+      condition_note: patch.conditionNote?.trim() || null,
+    })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Deactivates rather than deletes.
+ *
+ * compute_offering_total already ignores inactive items, so this removes it from
+ * every price the crew sees. Keeping the row means a booking taken last week can
+ * still be explained by the prices that were live when it was taken.
+ */
+export async function removePriceItem(id: string): Promise<void> {
+  const { error } = await supabase
+    .from("offering_price_items")
+    .update({ is_active: false })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Same soft delete for a whole offering. offerings.is_active is what the matcher
+ * filters on, so this takes it out of circulation immediately while leaving
+ * historic bookings able to name what was booked.
+ */
+export async function removeOffering(id: string): Promise<void> {
+  const { error } = await supabase.from("offerings").update({ is_active: false }).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
 export async function getDashboardKpis(): Promise<DashboardKpis | null> {
   // A function rather than an aggregate query: PostgREST aggregates are gated
   // behind a server setting, and the day and week boundaries have to be

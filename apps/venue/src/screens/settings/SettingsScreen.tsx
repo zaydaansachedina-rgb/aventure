@@ -14,8 +14,18 @@ import {
   updateVenueBasics,
   setAcceptingBookings,
   setDayOpen,
+  createPriceItem,
+  updatePriceItem,
+  removePriceItem,
+  removeOffering,
 } from "../../data/repo.js";
-import type { OfferingView, VenueSummary, AvailabilityRange } from "../../data/repo.js";
+import type {
+  OfferingView,
+  PriceItemView,
+  VenueSummary,
+  AvailabilityRange,
+} from "../../data/repo.js";
+import type { PricingBasis } from "@aventure/shared";
 import { formatPriceItem } from "../../lib/format.js";
 import { toE164 } from "../../lib/phone.js";
 import { useAuth } from "../../lib/auth/AuthProvider.js";
@@ -153,7 +163,7 @@ export function SettingsScreen() {
         <VenueBasicsSection venue={venue.data} />
       </div>
       <div id="offerings" className="scroll-mt-6">
-        <OfferingsSection offerings={offerings.data} />
+        <OfferingsSection offerings={offerings.data} reload={offerings.refetch} />
       </div>
       <AvailabilitySection
         venueId={venue.data?.id ?? null}
@@ -382,16 +392,230 @@ function VenueBasicsSection({ venue }: { venue: VenueSummary | null }) {
 
 // ---- Offerings and prices ---------------------------------------------------
 //
-// Read-only, and honestly so. The previous version had editable price and
-// capacity fields wired to useEditable, whose save() sets a local baseline and
-// flashes "Saved" without writing a single byte to Supabase. An owner could
-// change their price, see the confirmation, reload, and find the old number.
-// Showing the truth beats a control that lies.
+// A real editor. Add, change and remove line items, and remove a whole offering.
 //
-// A real editor has to handle a variable number of line items per offering, each
-// with a basis and a required flag, which is its own piece of work. Logged in
-// TODOS.md.
-function OfferingsSection({ offerings }: { offerings: OfferingView[] | null }) {
+// Every action writes on its own rather than batching behind one Save. A price
+// list is a set of independent facts, not a form: an owner correcting a typo in
+// "Shoe rental" has no reason to also re-commit the day pass, and a batch save
+// makes a single failure ambiguous about which rows landed.
+//
+// Removal is a soft delete both here and in repo.ts. compute_offering_total
+// ignores inactive rows, so it disappears from every price a crew sees, while a
+// booking taken last week can still be explained by the prices that were live
+// when it was taken.
+function PriceItemRow({
+  item,
+  capacity,
+  onSaved,
+}: {
+  item: PriceItemView;
+  capacity: number;
+  onSaved: () => void;
+}) {
+  const [draft, setDraft] = useState(item);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(item);
+
+  async function run(fn: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      onSaved();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That did not save.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li className="flex flex-col gap-2 rounded-lg border border-divider p-3">
+      <div className="grid gap-2 sm:grid-cols-[1fr_7rem]">
+        <Field
+          label="What it is"
+          value={draft.name}
+          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+        />
+        <Field
+          label="Amount"
+          type="number"
+          min={0}
+          step="0.01"
+          inputMode="decimal"
+          value={String(draft.amountCents / 100)}
+          onChange={(e) =>
+            setDraft({ ...draft, amountCents: Math.round((parseFloat(e.target.value) || 0) * 100) })
+          }
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-sm text-ink">
+          <span className="text-muted-dark">Charged</span>
+          <select
+            value={draft.basis}
+            onChange={(e) => setDraft({ ...draft, basis: e.target.value as PricingBasis })}
+            className="h-10 rounded-md border border-divider bg-card px-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <option value="per_person">per person</option>
+            <option value="per_group">per group</option>
+            <option value="flat">once per booking</option>
+          </select>
+        </label>
+
+        <label className="flex items-center gap-2 text-sm text-muted-dark">
+          <input
+            type="checkbox"
+            checked={!draft.isRequired}
+            onChange={(e) => setDraft({ ...draft, isRequired: !e.target.checked })}
+            className="h-4 w-4 rounded border-divider text-primary focus-visible:ring-2 focus-visible:ring-primary"
+          />
+          Optional
+        </label>
+
+        <span className="ml-auto text-sm tabular-nums text-muted-dark">
+          {formatPriceItem(draft.amountCents, draft.basis, capacity)}
+        </span>
+      </div>
+
+      {error ? (
+        <p role="alert" className="text-sm font-medium text-error">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="flex items-center justify-between gap-3">
+        <Button
+          variant="ghost"
+          size="md"
+          disabled={busy}
+          onClick={() => void run(() => removePriceItem(item.id))}
+        >
+          Remove
+        </Button>
+        <Button
+          size="md"
+          disabled={!dirty || busy}
+          onClick={() =>
+            void run(() =>
+              updatePriceItem(item.id, {
+                name: draft.name,
+                amountCents: draft.amountCents,
+                basis: draft.basis,
+                isRequired: draft.isRequired,
+                conditionNote: draft.conditionNote,
+              }),
+            )
+          }
+        >
+          {busy ? "Saving..." : "Save"}
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+function AddPriceItem({ offeringId, onAdded }: { offeringId: string; onAdded: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [amount, setAmount] = useState("");
+  const [basis, setBasis] = useState<PricingBasis>("per_person");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!open) {
+    return (
+      <Button variant="secondary" size="md" onClick={() => setOpen(true)}>
+        Add a line item
+      </Button>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-dashed border-divider p-3">
+      <div className="grid gap-2 sm:grid-cols-[1fr_7rem]">
+        <Field
+          label="What it is"
+          hint="Day pass, shoe rental, booking fee."
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          autoFocus
+        />
+        <Field
+          label="Amount"
+          type="number"
+          min={0}
+          step="0.01"
+          inputMode="decimal"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+        />
+      </div>
+      <label className="flex items-center gap-2 text-sm text-ink">
+        <span className="text-muted-dark">Charged</span>
+        <select
+          value={basis}
+          onChange={(e) => setBasis(e.target.value as PricingBasis)}
+          className="h-10 rounded-md border border-divider bg-card px-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <option value="per_person">per person</option>
+          <option value="per_group">per group</option>
+          <option value="flat">once per booking</option>
+        </select>
+      </label>
+      {error ? (
+        <p role="alert" className="text-sm font-medium text-error">
+          {error}
+        </p>
+      ) : null}
+      <div className="flex items-center justify-end gap-3">
+        <Button variant="ghost" size="md" disabled={busy} onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+        <Button
+          size="md"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError(null);
+            try {
+              await createPriceItem(offeringId, {
+                name,
+                amountCents: Math.round((parseFloat(amount) || 0) * 100),
+                basis,
+                isRequired: true,
+                conditionNote: null,
+              });
+              setName("");
+              setAmount("");
+              setOpen(false);
+              onAdded();
+            } catch (e) {
+              setError(e instanceof Error ? e.message : "That did not save.");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? "Adding..." : "Add"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function OfferingsSection({
+  offerings,
+  reload,
+}: {
+  offerings: OfferingView[] | null;
+  reload: () => void;
+}) {
+  const [removing, setRemoving] = useState<string | null>(null);
+
   return (
     <SectionCard
       title="Offerings and prices"
@@ -411,29 +635,49 @@ function OfferingsSection({ offerings }: { offerings: OfferingView[] | null }) {
               {o.priceItems.length > 0 ? (
                 <ul className="flex flex-col gap-2">
                   {o.priceItems.map((item) => (
-                    <li key={item.id} className="flex flex-col gap-0.5">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-sm text-ink">
-                          {item.name}
-                          {item.isRequired ? null : (
-                            <span className="ml-2 rounded-full bg-secondary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-secondary">
-                              optional
-                            </span>
-                          )}
-                        </span>
-                        <span className="shrink-0 text-sm tabular-nums text-ink">
-                          {formatPriceItem(item.amountCents, item.basis, o.capacity)}
-                        </span>
-                      </div>
-                      {item.conditionNote ? (
-                        <span className="text-xs text-muted-dark">{item.conditionNote}</span>
-                      ) : null}
-                    </li>
+                    <PriceItemRow
+                      key={item.id}
+                      item={item}
+                      capacity={o.capacity}
+                      onSaved={reload}
+                    />
                   ))}
                 </ul>
               ) : (
-                <p className="text-xs text-muted-dark">No pricing set yet.</p>
+                <p className="text-xs text-muted-dark">
+                  No pricing set yet. Add a line item so crews can be quoted.
+                </p>
               )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <AddPriceItem offeringId={o.id} onAdded={reload} />
+                {/* Two taps, no modal. Removing an offering is reversible in the
+                    database (is_active, not a delete) but invisible from here
+                    once done, so the confirm exists to stop a mis-tap, not to
+                    warn about permanence. */}
+                {removing === o.id ? (
+                  <span className="flex items-center gap-2 text-sm">
+                    <span className="text-muted-dark">Remove {o.name}?</span>
+                    <Button variant="ghost" size="md" onClick={() => setRemoving(null)}>
+                      Keep
+                    </Button>
+                    <Button
+                      size="md"
+                      onClick={async () => {
+                        await removeOffering(o.id);
+                        setRemoving(null);
+                        reload();
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  </span>
+                ) : (
+                  <Button variant="ghost" size="md" onClick={() => setRemoving(o.id)}>
+                    Remove this offering
+                  </Button>
+                )}
+              </div>
             </div>
           ))}
           {/* Was a <Link to="/settings"> reading "Add or remove an offering",
