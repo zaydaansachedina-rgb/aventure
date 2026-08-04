@@ -63,7 +63,14 @@ await db.exec(`
   grant usage on schema auth to anon, authenticated, service_role;
 `);
 
-const files = readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort();
+// pglite:skip marks migrations that need server extensions this in-process
+// Postgres does not ship (pg_cron, pg_net). They carry no schema or behaviour a
+// test could assert; applying them just aborts the run on "extension not
+// available", which is how the whole suite broke once already.
+const files = readdirSync(migrationsDir)
+  .filter((f) => f.endsWith(".sql"))
+  .filter((f) => !readFileSync(join(migrationsDir, f), "utf8").startsWith("-- pglite:skip"))
+  .sort();
 for (const f of files) {
   await db.exec(readFileSync(join(migrationsDir, f), "utf8"));
 }

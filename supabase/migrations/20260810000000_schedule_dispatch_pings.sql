@@ -1,6 +1,14 @@
+-- pglite:skip
 -- ============================================================================
 -- Run the dispatcher on a schedule, and shut the door pg_net leaves open
 -- ============================================================================
+--
+-- Marked pglite:skip because pg_cron and pg_net are server extensions that the
+-- in-process Postgres the test suite runs on does not ship. There is nothing
+-- here for a test to assert anyway: no schema, no data, no behaviour a query
+-- can observe. It is deployment configuration that happens to be written in
+-- SQL, and the only honest verification is the one already done against the
+-- live project -- cron.job_run_details showing consecutive successful ticks.
 --
 -- The matcher and the delivery function both work, and neither runs unless
 -- something calls them. This is that something.
