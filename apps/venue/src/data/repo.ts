@@ -487,7 +487,22 @@ export async function getAvailability(): Promise<AvailabilityRange[]> {
   }));
 }
 
-export async function getOfferings(): Promise<OfferingView[]> {
+/**
+ * Takes a venueId and filters on it. That is not redundant with RLS, it is the
+ * scoping.
+ *
+ * This used to select every row and let RLS narrow it to the owner's venue,
+ * which worked for exactly as long as `offerings_all` was the only policy on the
+ * table. 20260805000000 added `offerings_crew_read` so a crew could see
+ * published pricing, scoped `to authenticated`. RLS policies are PERMISSIVE and
+ * OR'd together, and a venue owner is also `authenticated`, so the owner started
+ * matching the crew policy as well: their settings screen listed every published
+ * venue's offerings, including other real users'.
+ *
+ * A second permissive policy can only ever widen what a query returns. Anything
+ * that must be one venue's data says so in the query.
+ */
+export async function getOfferings(venueId: string): Promise<OfferingView[]> {
   const { data, error } = await supabase
     .from("offerings")
     // One round trip, not N+1. PostgREST embeds the child rows through the
@@ -497,6 +512,7 @@ export async function getOfferings(): Promise<OfferingView[]> {
       `id, name, capacity, duration_minutes, is_active,
        offering_price_items (id, name, amount_cents, basis, is_required, condition_note, sort_order, is_active)`,
     )
+    .eq("venue_id", venueId)
     .eq("is_active", true)
     .eq("offering_price_items.is_active", true)
     .order("sort_order", { ascending: true })

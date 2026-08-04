@@ -292,6 +292,42 @@ check("a crew user reads the published offering too (needed for capacity)", crew
 // for function" rather than returning a row.
 check("...which proves authenticated kept EXECUTE on the publication helpers", crewOfferings[0].n === 1);
 
+// RLS alone does NOT scope offerings to one owner, and the venue app must not
+// assume it does.
+//
+// offerings carries two permissive policies: offerings_all (owns_venue) and
+// offerings_crew_read (any authenticated user, published venues). Permissive
+// policies are OR'd, and a venue owner is also `authenticated`, so an owner
+// matches BOTH. getOfferings() originally selected every row and let RLS narrow
+// it; the settings screen then listed every published venue's offerings,
+// including other real users'. It shipped that way.
+//
+// This asserts the hazard rather than the fix, deliberately. If someone later
+// "simplifies" repo.ts by dropping the .eq("venue_id", ...) filter on the
+// grounds that RLS already handles it, this test still passes and the bug comes
+// straight back. So the assertion is: an owner CAN see a published stranger's
+// offering, therefore the query must scope itself.
+const { rows: ownerSees } = await db.query(
+  `select count(*)::int as n from public.offerings where venue_id = $1`,
+  [CLIMB ? (await db.query(`select venue_id from public.offerings where id=$1`, [CLIMB])).rows[0].venue_id : null],
+);
+check("sanity: the gym's own offering is visible to its owner", ownerSees[0].n >= 1);
+
+await db.query(`select set_config('app.test_uid', $1, false)`, [OWNER]);
+// No join to venues. venues carries only an owner policy, so joining through it
+// hides the very rows this is trying to catch -- which is exactly why the bug
+// survived a hand check against the database: the obvious diagnostic query
+// masks it, and only the app's own unscoped select reveals it.
+const { rows: crossVenue } = await db.query(
+  `select count(*)::int as n from public.offerings
+    where venue_id not in (select id from public.venues)`,
+);
+check(
+  "RLS alone lets an owner see OTHER venues' published offerings -- so repo.ts must filter by venue_id",
+  crossVenue[0].n > 0,
+  `${crossVenue[0].n} foreign offerings visible; if this is 0 the crew-read policy changed and repo.ts scoping should be revisited`,
+);
+
 await db.exec(`reset role`);
 await db.exec(`set role anon`);
 let anonProbe = false;

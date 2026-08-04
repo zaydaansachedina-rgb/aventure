@@ -122,7 +122,14 @@ function useEditable<T>(loaded: T | null, writer?: (draft: T) => Promise<T | voi
 
 export function SettingsScreen() {
   const venue = useAsync(getVenue, []);
-  const offerings = useAsync(getOfferings, []);
+  // Waits for the venue id rather than firing unscoped. Passing "" would send a
+  // query PostgREST answers with zero rows, which is safe but renders "No
+  // pricing set yet" for a beat on every load.
+  const venueId = venue.data?.id ?? null;
+  const offerings = useAsync(
+    () => (venueId ? getOfferings(venueId) : Promise.resolve([])),
+    [venueId],
+  );
   const availability = useAsync(getAvailability, []);
   const location = useLocation();
 
