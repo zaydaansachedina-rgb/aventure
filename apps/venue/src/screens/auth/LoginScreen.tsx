@@ -58,28 +58,25 @@ export function LoginScreen() {
         email: email.trim(),
         options: {
           shouldCreateUser: true,
-          // Where the magic link in the email comes back to.
+          // No emailRedirectTo, deliberately. Every auth template is on
+          // {{ .Token }} and carries a six-digit code with no link in it, so
+          // there is no redirect to aim. Passing one here would make Supabase
+          // build a link the templates never render, and put this app back on
+          // two verification paths.
           //
-          // Supabase's default email template sends a LINK, not just a code,
-          // and without this it builds that link from the project's Site URL.
-          // A default Site URL of http://localhost:3000 means the email works
-          // perfectly and then lands the venue on a page that does not exist.
-          //
-          // Using the current origin means the same build works on localhost,
-          // on a Vercel preview, and in production without a rebuild. The URL
-          // must still be on the Supabase redirect allow-list, otherwise
-          // Supabase silently falls back to Site URL.
-          emailRedirectTo: window.location.origin,
+          // The code flow is what survives the cases that matter: a venue
+          // reading the email on their phone while Ryan drives the laptop, and
+          // a mail scanner that pre-fetches links and burns single-use tokens
+          // before the owner ever clicks.
         },
       });
       if (sendError) throw sendError;
       setStage("code");
-      // Names both routes in, because which one the email actually contains
-      // depends on the Supabase email template. The default template sends a
-      // link; a template using {{ .Token }} sends the six-digit code. Telling
-      // the venue about both means the screen is correct either way.
+      // One instruction, because there is now one thing in the email. The old
+      // copy hedged across both template formats; naming a link that is no
+      // longer sent would send the owner hunting for it.
       setNotice(
-        `Sent to ${email.trim()}. Tap the link in the email, or enter the code below. Both expire in a few minutes.`,
+        `Sent to ${email.trim()}. Enter the six-digit code below. It expires in 10 minutes.`,
       );
     } catch (e) {
       setError(mapAuthError(e).message);
