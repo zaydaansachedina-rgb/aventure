@@ -120,8 +120,19 @@ export function AppShell({
     <div className="min-h-screen bg-cream text-ink">
       <div className="mx-auto flex max-w-6xl flex-col md:flex-row">
         {/* Left nav */}
-        <aside className="shrink-0 border-divider md:sticky md:top-0 md:flex md:h-screen md:w-60 md:flex-col md:border-r">
-          <div className="flex flex-col gap-[26px] px-4 pt-[26px] pb-[22px] md:h-full">
+        {/* md:h-screen pins this column to the viewport, which is what makes the
+            footer sit at the bottom. Without overflow-y-auto it also silently
+            CLIPS: the nav is about 620px of content, so on a 13-inch laptop, or
+            any browser with a bookmarks bar, the Settings link and the venue chip
+            fall off the bottom edge with no way to scroll to them. Sign out is
+            the last thing in the column and so the first thing to disappear.
+
+            min-h-full rather than h-full on the inner column: h-full caps it at
+            the viewport and hands the overflow nowhere, so the scroll never
+            engages. min-h-full still fills a tall viewport (keeping the footer
+            pinned) and is allowed to grow past a short one. */}
+        <aside className="shrink-0 border-divider md:sticky md:top-0 md:flex md:h-screen md:w-60 md:flex-col md:overflow-y-auto md:border-r">
+          <div className="flex flex-col gap-[26px] px-4 pt-[26px] pb-[22px] md:min-h-full">
             <div className="flex items-baseline gap-2 px-2">
               <p className="font-display text-xl font-bold text-ink">Aventure</p>
               <span className="rounded-full bg-secondary/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-secondary">
