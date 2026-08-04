@@ -132,7 +132,10 @@ export function AppShell({
             engages. min-h-full still fills a tall viewport (keeping the footer
             pinned) and is allowed to grow past a short one. */}
         <aside className="shrink-0 border-divider md:sticky md:top-0 md:flex md:h-screen md:w-60 md:flex-col md:overflow-y-auto md:border-r">
-          <div className="flex flex-col gap-[26px] px-4 pt-[26px] pb-[22px] md:min-h-full">
+          {/* 26/22px were arbitrary. Everything vertical in this column is on
+              the 24px section step now, so the nav lines up with the card rhythm
+              in the content area instead of sitting a couple of pixels off it. */}
+          <div className="flex flex-col gap-6 px-4 pt-6 pb-6 md:min-h-full">
             <div className="flex items-baseline gap-2 px-2">
               <p className="font-display text-xl font-bold text-ink">Aventure</p>
               <span className="rounded-full bg-secondary/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-secondary">
@@ -140,7 +143,7 @@ export function AppShell({
               </span>
             </div>
 
-            <nav className="flex flex-1 flex-col gap-[22px] overflow-x-auto md:overflow-visible">
+            <nav className="flex flex-1 flex-col gap-6 overflow-x-auto md:overflow-visible">
               {groups.map((group, i) => (
                 <div key={i} className="flex flex-col gap-0.5">
                   {i === 1 ? (
@@ -187,7 +190,10 @@ export function AppShell({
         </aside>
 
         {/* Content */}
-        <main className="min-w-0 flex-1 px-5 pt-6 pb-10 md:px-[34px] md:pt-[26px] md:pb-14">{children}</main>
+        {/* px-5 (20px) and px-[34px] were both off the scale; 24 and 32 are the
+            section and page steps, and 32 now matches Card's own sm:p-8 so a
+            card's inner padding and the page gutter agree. */}
+        <main className="min-w-0 flex-1 px-6 pt-6 pb-10 md:px-8 md:pt-6 md:pb-14">{children}</main>
       </div>
     </div>
   );
