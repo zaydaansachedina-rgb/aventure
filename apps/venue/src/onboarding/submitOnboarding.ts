@@ -9,7 +9,6 @@
 // appear together or not at all, and PostgREST has no client-side transaction.
 // See supabase/migrations/20260731010000_venue_onboarding_rpc.sql.
 import { supabase } from "../lib/supabase.js";
-import { toE164 } from "../lib/phone.js";
 import { DAY_OF_WEEK, resolveVenueType, type OnboardingDraft } from "./types.js";
 
 export type SubmitResult =
@@ -39,11 +38,12 @@ export async function submitOnboarding(draft: OnboardingDraft): Promise<SubmitRe
     p_venue_type: venueType,
     p_venue_type_other: venueTypeOther,
     p_contact_name: draft.contactName.trim(),
-    // E.164 or the venues_doorbell_phone_e164 CHECK rejects the whole submit
-    // with a Postgres error the wizard cannot explain. Validation already
-    // refuses to advance past the doorbell step unless this normalises, so the
-    // fallback is unreachable rather than a silent pass-through of bad input.
-    p_doorbell_phone: toE164(draft.doorbellPhone) ?? draft.doorbellPhone.trim(),
+    // The RPC raises 22023 on a malformed or blank address rather than storing
+    // it, because a null doorbell_email is not an empty state: doorbell_recipient()
+    // silently falls back to the owner's login and every future booking request
+    // goes to the wrong inbox looking perfectly healthy. Validation blocks the
+    // doorbell step on the same shape, so this is belt and braces.
+    p_doorbell_email: draft.doorbellEmail.trim(),
     p_offering_name: draft.offeringName.trim(),
     p_price_cents: toCents(draft.price),
     p_pricing_mode: draft.pricingMode,

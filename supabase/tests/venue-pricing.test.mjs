@@ -425,7 +425,7 @@ await db.exec(`set role authenticated`);
 await db.query(`select set_config('app.test_uid', $1, false)`, [NEW_OWNER]);
 const { rows: made } = await db.query(
   `select public.create_venue_from_onboarding(
-     'Axe Co'::text,'axe_throwing'::public.venue_type,'Jo'::text,'+14165550111'::text,
+     'Axe Co'::text,'axe_throwing'::public.venue_type,'Jo'::text,'desk@axeco.test'::text,
      'Lane hire'::text, 4000::integer, 8::integer, 90::integer,
      array[0,1]::smallint[], '11:00'::time,'23:00'::time,
      null::text,null::text,'America/Toronto'::text,5::integer,
@@ -444,5 +444,78 @@ check("onboarding wrote exactly one line item", rpcItems.length === 1, JSON.stri
 check("it is required and carries the wizard's price", rpcItems[0]?.amount_cents === 4000 && rpcItems[0]?.is_required === true);
 check("pricing_mode per_person maps to basis per_person", rpcItems[0]?.basis === "per_person", rpcItems[0]?.basis);
 
-console.log(`\n${passed} passed, ${failed} failed`);
+// --- create_offering_with_price ------------------------------------------------
+// The failure this function exists to prevent is an offering with no price
+// items: compute_offering_total sums what it finds, finds nothing, and returns
+// zero, which the matcher offers to a crew as a free booking.
+await db.exec(`set role authenticated`);
+await db.query(`select set_config('app.test_uid', $1, false)`, [OTHER]);
+
+const { rows: newOffering } = await db.query(
+  `select public.create_offering_with_price(
+     $1::uuid, 'Bouldering + shoes'::text, 12::integer, 90::integer,
+     2500::integer, 'Day pass'::text, 'per_person'::public.pricing_basis
+   ) as id`,
+  [GYM],
+);
+const newOfferingId = newOffering[0]?.id;
+check("an owner creates an offering on their own venue", !!newOfferingId);
+
+await expectError(
+  () =>
+    db.query(
+      `select public.create_offering_with_price(
+         $1::uuid, 'Sneaky'::text, 4::integer, 60::integer, 1000::integer,
+         'Admission'::text, 'per_person'::public.pricing_basis) as id`,
+      [VENUE],
+    ),
+  "42501",
+  "an owner cannot create an offering on ANOTHER venue",
+);
+
+for (const [label, args] of [
+  ["a zero price is rejected", `$1::uuid,'X'::text,4,60,0,'A'::text,'per_person'::public.pricing_basis`],
+  ["a negative price is rejected", `$1::uuid,'X'::text,4,60,-500,'A'::text,'per_person'::public.pricing_basis`],
+  ["capacity below 1 is rejected", `$1::uuid,'X'::text,0,60,1000,'A'::text,'per_person'::public.pricing_basis`],
+  ["zero duration is rejected", `$1::uuid,'X'::text,4,0,1000,'A'::text,'per_person'::public.pricing_basis`],
+  ["a blank name is rejected", `$1::uuid,'  '::text,4,60,1000,'A'::text,'per_person'::public.pricing_basis`],
+]) {
+  await expectError(
+    () => db.query(`select public.create_offering_with_price(${args}) as id`, [GYM]),
+    "22023",
+    label,
+  );
+}
+await db.exec(`reset role`);
+
+// The point of the transaction: the offering and its price arrive together.
+const { rows: itemsOfNew } = await db.query(
+  `select name, amount_cents, basis, is_required
+     from public.offering_price_items where offering_id = $1`,
+  [newOfferingId],
+);
+check("the new offering has exactly one price item", itemsOfNew.length === 1);
+check("...which is required", itemsOfNew[0]?.is_required === true);
+check("...at the amount given", itemsOfNew[0]?.amount_cents === 2500);
+
+const totalNew = await total(newOfferingId, 4);
+check(
+  "it totals a real price immediately, never zero",
+  totalNew.total_cents === 10000,
+  JSON.stringify(totalNew),
+);
+
+// A rejected create must leave nothing behind, or the zero-price state comes
+// back through the failure path instead of the happy one.
+const { rows: orphans } = await db.query(
+  `select count(*)::int as n from public.offerings o
+    where o.venue_id = $1
+      and not exists (select 1 from public.offering_price_items i
+                       where i.offering_id = o.id)`,
+  [GYM],
+);
+check("no offering on this venue is left without pricing", orphans[0]?.n === 0, `${orphans[0]?.n} found`);
+
+console.log(`
+${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

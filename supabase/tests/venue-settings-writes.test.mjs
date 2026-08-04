@@ -237,5 +237,109 @@ await expectError(
 );
 await db.exec(`reset role`);
 
+// --- 6. Calendar writes: weekly hours and blocked dates ------------------------
+// The calendar screen edited both of these in React state only and said so in
+// small print. Now it writes, which puts two new surfaces under RLS.
+await db.exec(`set role authenticated`);
+await db.query(`select set_config('app.test_uid', $1, false)`, [A]);
+
+const { rows: mine } = await db.query(
+  `insert into public.availability_hours (venue_id, day_of_week, opens_at, closes_at)
+   values ($1, 1, '11:00', '23:00') returning id`,
+  [VENUE_A],
+);
+const hoursId = mine[0]?.id;
+check("6. an owner opens a day on their own venue", !!hoursId);
+
+await db.query(
+  `update public.availability_hours set opens_at = '09:30', closes_at = '22:00' where id = $1`,
+  [hoursId],
+);
+await db.exec(`reset role`);
+const { rows: edited } = await db.query(
+  `select opens_at::text as o, closes_at::text as c from public.availability_hours where id = $1`,
+  [hoursId],
+);
+check(
+  "6a. the time edit persisted",
+  edited[0]?.o?.startsWith("09:30") && edited[0]?.c?.startsWith("22:00"),
+  JSON.stringify(edited[0]),
+);
+
+// closes_at <= opens_at is rejected by availability_hours_order. repo.ts checks
+// it first so the owner reads a sentence, but the database is the guarantee.
+await db.exec(`set role authenticated`);
+await db.query(`select set_config('app.test_uid', $1, false)`, [A]);
+await expectError(
+  () => db.query(`update public.availability_hours set closes_at = '08:00' where id = $1`, [hoursId]),
+  "23514",
+  "6b. closing before opening is rejected by the constraint",
+);
+
+// Another venue's hours: RLS filters rather than raising, so the tell is zero
+// rows affected, not an error.
+const { rows: theirs } = await db.query(
+  `insert into public.availability_hours (venue_id, day_of_week, opens_at, closes_at)
+   values ($1, 2, '10:00', '20:00') returning id`,
+  [VENUE_A],
+);
+await db.exec(`reset role`);
+await db.query(`update public.availability_hours set venue_id = $1 where id = $2`, [
+  VENUE_B,
+  theirs[0].id,
+]);
+
+await db.exec(`set role authenticated`);
+await db.query(`select set_config('app.test_uid', $1, false)`, [A]);
+const crossHours = await db.query(
+  `update public.availability_hours set opens_at = '04:00' where id = $1`,
+  [theirs[0].id],
+);
+check(
+  "6c. editing another venue's hours updates zero rows",
+  (crossHours.affectedRows ?? 0) === 0,
+  `affectedRows=${crossHours.affectedRows}`,
+);
+
+// Blocked dates land in availability_overrides. Only the closed case is written
+// by the calendar; an override that OPENS a normally-closed date needs times,
+// which the constraint enforces and no UI produces yet.
+const { rows: block } = await db.query(
+  `insert into public.availability_overrides (venue_id, date, is_closed)
+   values ($1, '2026-12-25', true) returning id`,
+  [VENUE_A],
+);
+check("6d. an owner blocks a date on their own venue", !!block[0]?.id);
+
+await expectError(
+  () =>
+    db.query(
+      `insert into public.availability_overrides (venue_id, date, is_closed)
+       values ($1, '2026-12-26', true)`,
+      [VENUE_B],
+    ),
+  "42501",
+  "6e. an owner cannot block a date on ANOTHER venue",
+);
+
+// An override that is not closed must carry both times, or the calendar could
+// write a row that opens a date to nothing.
+await expectError(
+  () =>
+    db.query(
+      `insert into public.availability_overrides (venue_id, date, is_closed)
+       values ($1, '2026-12-27', false)`,
+      [VENUE_A],
+    ),
+  "23514",
+  "6f. a non-closed override without hours is rejected",
+);
+
+const removed = await db.query(`delete from public.availability_overrides where id = $1`, [
+  block[0].id,
+]);
+check("6g. an owner unblocks their own date", (removed.affectedRows ?? 0) === 1);
+await db.exec(`reset role`);
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

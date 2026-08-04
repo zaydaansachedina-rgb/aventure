@@ -9,7 +9,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button, cn } from "@aventure/shared/design";
 import { useAsync } from "../../lib/useAsync.js";
-import { getAvailability, getUpcomingBookings, getVenue } from "../../data/repo.js";
+import {
+  blockDate,
+  getAvailability,
+  getBlockedDates,
+  getUpcomingBookings,
+  getVenue,
+  setAcceptingBookings,
+  setDayOpen,
+  unblockDate,
+  updateDayHours,
+} from "../../data/repo.js";
 import { Card } from "../../components/ui.js";
 import {
   WeekGrid,
@@ -24,16 +34,47 @@ import {
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+// Every edit on this screen writes. It used to write none of them: hours,
+// blocked dates and the pause toggle were React state with a line of small print
+// admitting so, while the settings screen persisted the day toggles for the same
+// week. Two screens editing one thing, one of them saving, and nothing on either
+// saying which.
+//
+// Saved per control rather than behind a page-level Save button. A week's hours
+// are seven independent facts, and a venue fixing Tuesday should not have to
+// re-submit Saturday. Time inputs commit on blur, not on keystroke, or every
+// digit typed into an hour field would be a round trip.
+type SaveState = "idle" | "saving" | "saved" | "error";
+
 export function CalendarScreen() {
   const availability = useAsync(getAvailability, []);
   const bookings = useAsync(getUpcomingBookings, []);
   const venue = useAsync(getVenue, []);
+  const blockedDates = useAsync(getBlockedDates, []);
 
-  // Local-only state, seeded once from the loaded data.
   const [hours, setHours] = useState<DayHours[] | null>(null);
   const [paused, setPaused] = useState<boolean | null>(null);
-  const [blocked, setBlocked] = useState<string[]>([]);
-  const [blockDate, setBlockDate] = useState("");
+  const [blockDraft, setBlockDraft] = useState("");
+  const [save, setSave] = useState<SaveState>("idle");
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const venueId = venue.data?.id ?? null;
+
+  // One wrapper around every write so no call site can forget to report a
+  // failure. A silent catch here would put back exactly the problem this screen
+  // had: an owner believing their hours are stored when they are not.
+  async function persist(work: () => Promise<void>, revert?: () => void) {
+    setSave("saving");
+    setSaveError(null);
+    try {
+      await work();
+      setSave("saved");
+    } catch (e) {
+      revert?.();
+      setSave("error");
+      setSaveError(e instanceof Error ? e.message : "That did not save.");
+    }
+  }
 
   // A "now" timestamp that ticks each minute so the marker stays live.
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -59,29 +100,91 @@ export function CalendarScreen() {
   const nowFrac = venueFractionalHour(new Date(nowMs), tz);
 
   function toggleDay(dayOfWeek: number) {
-    setHours((prev) =>
-      prev ? prev.map((d) => (d.dayOfWeek === dayOfWeek ? { ...d, open: !d.open } : d)) : prev,
+    if (!venueId || !hours) return;
+    const day = hours.find((d) => d.dayOfWeek === dayOfWeek);
+    if (!day) return;
+    const next = !day.open;
+
+    // Optimistic, with the previous row kept so a failed write can put it back.
+    // Leaving a rejected toggle flipped on screen is the same lie in miniature.
+    const before = hours;
+    setHours(hours.map((d) => (d.dayOfWeek === dayOfWeek ? { ...d, open: next } : d)));
+
+    void persist(
+      async () => {
+        const id = await setDayOpen(venueId, dayOfWeek, next, {
+          opensAt: day.opensAt,
+          closesAt: day.closesAt,
+        });
+        // Opening a day creates a row; the editor needs its id to be able to
+        // save a time change straight afterwards without a refetch.
+        setHours((prev) =>
+          prev
+            ? prev.map((d) => (d.dayOfWeek === dayOfWeek ? { ...d, open: next, id } : d))
+            : prev,
+        );
+      },
+      () => setHours(before),
     );
   }
 
+  // Typing only. Nothing is written until the field is left, or every keystroke
+  // in a time input becomes its own UPDATE.
   function setDayTime(dayOfWeek: number, field: "opensAt" | "closesAt", value: string) {
     setHours((prev) =>
       prev ? prev.map((d) => (d.dayOfWeek === dayOfWeek ? { ...d, [field]: value } : d)) : prev,
     );
   }
 
-  function addBlock() {
-    if (blockDate && !blocked.includes(blockDate)) {
-      setBlocked((prev) => [...prev, blockDate].sort());
-    }
-    setBlockDate("");
+  function commitDayTime(dayOfWeek: number) {
+    const day = hours?.find((d) => d.dayOfWeek === dayOfWeek);
+    if (!day?.id || !day.open) return;
+
+    const saved = availability.data?.find((r) => r.id === day.id);
+    if (saved && saved.opensAt === day.opensAt && saved.closesAt === day.closesAt) return;
+
+    void persist(async () => {
+      await updateDayHours(day.id!, day.opensAt, day.closesAt);
+      await availability.refetch();
+    });
   }
 
-  function removeBlock(ymd: string) {
-    setBlocked((prev) => prev.filter((b) => b !== ymd));
+  function addBlock() {
+    if (!venueId || !blockDraft) return;
+    const ymd = blockDraft;
+    setBlockDraft("");
+    void persist(async () => {
+      await blockDate(venueId, ymd);
+      await blockedDates.refetch();
+    });
+  }
+
+  function removeBlock(id: string) {
+    void persist(async () => {
+      await unblockDate(id);
+      await blockedDates.refetch();
+    });
   }
 
   const isPaused = paused ?? false;
+  const blocked = blockedDates.data ?? [];
+  // The grid shades by date string; the list needs row ids to unblock. Same
+  // data, two shapes.
+  const blockedYmds = useMemo(() => blocked.map((b) => b.date), [blocked]);
+
+  function togglePause() {
+    if (!venueId) return;
+    const next = !isPaused;
+    const before = isPaused;
+    setPaused(next);
+    void persist(
+      // accepting_bookings is the inverse of "paused": pausing means no longer
+      // accepting. Getting this backwards would silently reopen a venue that
+      // just closed itself.
+      () => setAcceptingBookings(venueId, !next),
+      () => setPaused(before),
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -94,7 +197,8 @@ export function CalendarScreen() {
         </div>
         <button
           type="button"
-          onClick={() => setPaused((p) => !(p ?? false))}
+          onClick={togglePause}
+          disabled={!venueId}
           aria-pressed={isPaused}
           className={cn(
             "inline-flex h-11 items-center gap-2 rounded-md border px-4 text-sm font-bold text-ink transition-colors",
@@ -163,6 +267,7 @@ export function CalendarScreen() {
                       aria-label={`${DAY_NAMES[d.dayOfWeek]} opens at`}
                       value={d.opensAt}
                       onChange={(e) => setDayTime(d.dayOfWeek, "opensAt", e.target.value)}
+                      onBlur={() => commitDayTime(d.dayOfWeek)}
                       className="h-11 w-[124px] shrink-0 rounded-md border border-divider bg-card px-3 text-sm text-ink tabular-nums focus-visible:border-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/30"
                     />
                     <span className="shrink-0 text-xs text-muted">to</span>
@@ -171,6 +276,7 @@ export function CalendarScreen() {
                       aria-label={`${DAY_NAMES[d.dayOfWeek]} closes at`}
                       value={d.closesAt}
                       onChange={(e) => setDayTime(d.dayOfWeek, "closesAt", e.target.value)}
+                      onBlur={() => commitDayTime(d.dayOfWeek)}
                       className="h-11 w-[124px] shrink-0 rounded-md border border-divider bg-card px-3 text-sm text-ink tabular-nums focus-visible:border-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/30"
                     />
                   </div>
@@ -189,27 +295,29 @@ export function CalendarScreen() {
               <input
                 type="date"
                 aria-label="Date to block"
-                value={blockDate}
-                onChange={(e) => setBlockDate(e.target.value)}
+                value={blockDraft}
+                onChange={(e) => setBlockDraft(e.target.value)}
                 className="h-11 min-w-0 flex-1 rounded-md border border-divider bg-card px-3 text-sm text-ink focus-visible:border-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/30"
               />
-              <Button variant="secondary" onClick={addBlock} disabled={!blockDate}>
+              <Button variant="secondary" onClick={addBlock} disabled={!blockDraft || !venueId}>
                 Block
               </Button>
             </div>
 
-            {blocked.length > 0 ? (
+            {blockedDates.loading ? (
+              <p className="mt-3 text-xs text-muted">Loading blocked dates…</p>
+            ) : blocked.length > 0 ? (
               <div className="mt-3 flex flex-wrap gap-2">
-                {blocked.map((ymd) => (
+                {blocked.map((b) => (
                   <span
-                    key={ymd}
+                    key={b.id}
                     className="inline-flex items-center gap-1.5 rounded-full border border-divider bg-cream py-1 pl-3 pr-1.5 text-xs text-ink"
                   >
-                    {ymdLabel(ymd)}
+                    {ymdLabel(b.date)}
                     <button
                       type="button"
-                      onClick={() => removeBlock(ymd)}
-                      aria-label={`Unblock ${ymdLabel(ymd)}`}
+                      onClick={() => removeBlock(b.id)}
+                      aria-label={`Unblock ${ymdLabel(b.date)}`}
                       className="flex h-4 w-4 items-center justify-center rounded-full text-muted hover:bg-error/10 hover:text-error"
                     >
                       ×
@@ -224,19 +332,30 @@ export function CalendarScreen() {
             )}
           </div>
 
-          {/* "Changes are saved locally for now" was a developer's note shipped
-              to a venue. It is honest in the sense that it does not claim a save,
-              and useless in the sense that no venue owner knows what it means or
-              whether their hours are real.
+          {/* This line has said three different things. First "Changes are saved
+              locally for now", a developer's note shipped to a venue. Then an
+              accurate but useless split telling the owner which half of the
+              screen persisted. Now everything here writes, so it reports the
+              write instead of apologising for its absence.
 
-              It matters more now that the settings screen genuinely persists the
-              day toggles: two screens edit the same weekly hours and only one of
-              them writes, so an owner who sets times here and toggles days there
-              gets a week that is half saved with nothing saying which half. */}
-          <p className="border-t border-divider px-5 py-3 text-xs text-muted-dark">
-            Times and blocked dates on this screen are not saved yet. Opening and
-            closing whole days does save, from Settings.
-          </p>
+              Idle shows nothing. A permanent "changes save automatically" badge
+              is indistinguishable from a decoration, and this screen has already
+              taught its owner not to trust reassuring text on it. */}
+          {save !== "idle" ? (
+            <p
+              role="status"
+              className={cn(
+                "border-t border-divider px-5 py-3 text-xs",
+                save === "error" ? "font-medium text-error" : "text-muted-dark",
+              )}
+            >
+              {save === "saving"
+                ? "Saving…"
+                : save === "saved"
+                  ? "Saved."
+                  : (saveError ?? "That did not save.")}
+            </p>
+          ) : null}
         </Card>
 
         {/* ---- Week grid ---- */}
@@ -261,7 +380,7 @@ export function CalendarScreen() {
           <WeekGrid
             days={week.days}
             hours={hours ?? []}
-            blocked={blocked}
+            blocked={blockedYmds}
             bookings={bookings.data ?? []}
             nowFrac={nowFrac}
             tz={tz}

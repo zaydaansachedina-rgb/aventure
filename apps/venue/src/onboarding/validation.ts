@@ -50,14 +50,19 @@ export function validateStep(step: StepKey, d: OnboardingDraft): Errors {
   }
 
   if (step === "doorbell") {
-    if (!d.doorbellPhone.trim()) {
-      e.doorbellPhone = "Add the number that should get booking texts.";
-    } else if (!isLikelyPhone(d.doorbellPhone)) {
-      e.doorbellPhone = "That does not look like a phone number.";
-    } else if (!d.doorbellVerified) {
-      // Verification is mandatory: an unverified number means a silent dead
-      // doorbell, so the step cannot pass until it is confirmed.
-      e.doorbellVerified = "Send a test text and confirm it so the doorbell works.";
+    // No doorbellVerified gate any more. The step used to require it, and the
+    // only thing that could set it was a button that sent nothing and a "Yes, it
+    // works" the owner clicked about a text that never existed. A required
+    // checkbox asserting a fact nobody checked is worse than no check at all: it
+    // reads as proof on the settings screen afterwards.
+    //
+    // The address shape is still enforced, because a typo here is unrecoverable
+    // in the specific way that matters: onboarding succeeds, pings send, and
+    // they arrive nowhere.
+    if (!d.doorbellEmail.trim()) {
+      e.doorbellEmail = "Add the address that should get booking requests.";
+    } else if (!isEmail(d.doorbellEmail)) {
+      e.doorbellEmail = "That does not look like an email address.";
     }
   }
 

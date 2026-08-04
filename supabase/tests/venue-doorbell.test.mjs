@@ -65,10 +65,23 @@ console.log(`applied ${files.length} migrations`);
 // Supabase's ambient PostgREST grants, then replay the hardening migrations
 // that deliberately narrow them. See venue-rls.test.mjs for why this matters.
 await db.exec(`grant all on all tables in schema public to anon, authenticated;`);
+// Replays the privilege STATEMENTS rather than the files that contain them.
+// See venue-onboarding.test.mjs for why whole-file replay was wrong twice over.
+function privilegeStatements(sql) {
+  return sql
+    .replace(/--[^\n]*/g, "")
+    .split(";")
+    .map((s) => s.trim())
+    .filter(
+      (s) =>
+        /^(grant|revoke)\b/i.test(s) &&
+        /\bon\s+public\.(bookings|venues|stripe_accounts)\b/i.test(s),
+    );
+}
+
 for (const f of files) {
-  const sql = readFileSync(join(migrationsDir, f), "utf8");
-  if (/revoke\s+(update|select)[\s\S]*on\s+public\.(bookings|venues|stripe_accounts)/i.test(sql)) {
-    await db.exec(sql);
+  for (const stmt of privilegeStatements(readFileSync(join(migrationsDir, f), "utf8"))) {
+    await db.exec(`${stmt};`);
   }
 }
 

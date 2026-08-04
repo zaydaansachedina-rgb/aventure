@@ -127,13 +127,30 @@ await db.exec(`
 // silently undo that, so replay only the hardening portion of the chain, if any
 // migration declares one, by re-running the migrations that mention a revoke on
 // those tables.
+// Replays the privilege STATEMENTS rather than the files that contain them.
+// Whole-file replay put migration order backwards (an early revoke undoing a
+// later column grant) and re-ran superseded function bodies that reference
+// dropped columns. See venue-onboarding.test.mjs for the full account.
+function privilegeStatements(sql) {
+  return sql
+    .replace(/--[^\n]*/g, "")
+    .split(";")
+    .map((s) => s.trim())
+    .filter(
+      (s) =>
+        /^(grant|revoke)\b/i.test(s) &&
+        /\bon\s+public\.(bookings|venues|stripe_accounts)\b/i.test(s),
+    );
+}
+
+let replayed = 0;
 for (const f of files) {
-  const sql = readFileSync(join(migrationsDir, f), "utf8");
-  if (/revoke\s+(update|select)[\s\S]*on\s+public\.(bookings|venues|stripe_accounts)/i.test(sql)) {
-    await db.exec(sql);
-    console.log(`replayed hardening migration: ${f}`);
+  for (const stmt of privilegeStatements(readFileSync(join(migrationsDir, f), "utf8"))) {
+    await db.exec(`${stmt};`);
+    replayed++;
   }
 }
+check("privilege statements were replayed", replayed > 0, `replayed ${replayed}`);
 
 // --- Fixture: two venue owners, each with a venue, booking, payout -----------
 const A = "aaaaaaaa-0000-4000-8000-000000000001"; // owner A, the attacker

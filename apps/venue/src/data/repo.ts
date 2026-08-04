@@ -34,8 +34,18 @@ export interface VenueSummary {
   name: string;
   venueType: VenueType;
   contactName: string;
-  doorbellPhone: string;
-  /** True once a real verification SMS has landed. False for every venue today. */
+  /**
+   * Where booking requests are emailed. Empty string means no address of its
+   * own, in which case doorbell_recipient() falls back to the owner's login
+   * address. That fallback is why an empty value is not harmless: requests keep
+   * arriving, just at the wrong inbox, and nothing on screen says so.
+   */
+  doorbellEmail: string;
+  /**
+   * True once something has actually delivered to that address. False for every
+   * venue today, and an owner cannot set it: the column is deliberately outside
+   * the authenticated update grant so a venue cannot vouch for its own doorbell.
+   */
   doorbellVerified: boolean;
   /**
    * venues.address_raw, which is what onboarding writes. NOT venues.city: the
@@ -179,7 +189,7 @@ type VenueRow = {
   name: string;
   venue_type: VenueType;
   contact_name: string;
-  doorbell_phone: string;
+  doorbell_email: string | null;
   doorbell_verified: boolean;
   address_raw: string | null;
   timezone: string;
@@ -235,7 +245,7 @@ export async function getVenue(): Promise<VenueSummary | null> {
   const { data, error } = await supabase
     .from("venues")
     .select(
-      "id, name, venue_type, contact_name, doorbell_phone, doorbell_verified, " +
+      "id, name, venue_type, contact_name, doorbell_email, doorbell_verified, " +
         "address_raw, timezone, is_founding, commission_rate, accepting_bookings, " +
         "max_groups_per_day",
     )
@@ -258,7 +268,7 @@ export async function getVenue(): Promise<VenueSummary | null> {
     name: v.name,
     venueType: v.venue_type,
     contactName: v.contact_name,
-    doorbellPhone: v.doorbell_phone,
+    doorbellEmail: v.doorbell_email ?? "",
     doorbellVerified: v.doorbell_verified,
     // Nullable in the schema, but the settings form binds it to a controlled
     // input and null would flip that input to uncontrolled mid-render.
@@ -287,8 +297,8 @@ export async function getVenue(): Promise<VenueSummary | null> {
 export type VenueBasicsPatch = {
   name: string;
   contactName: string;
-  /** Must already be E.164. Normalise with lib/phone.toE164 before calling. */
-  doorbellPhone: string;
+  /** Where booking requests are emailed. Validated by lib/email.isEmail first. */
+  doorbellEmail: string;
   address: string;
 };
 
@@ -298,12 +308,62 @@ export async function updateVenueBasics(venueId: string, patch: VenueBasicsPatch
     .update({
       name: patch.name.trim(),
       contact_name: patch.contactName.trim(),
-      doorbell_phone: patch.doorbellPhone,
+      doorbell_email: patch.doorbellEmail.trim(),
       address_raw: patch.address.trim() || null,
     })
     .eq("id", venueId);
 
   if (error) throw new Error(error.message);
+}
+
+/**
+ * Sends a real message to the venue's stored doorbell address.
+ *
+ * Takes no destination on purpose. The edge function resolves the address from
+ * the caller's own venue and ignores anything in the body, so this cannot be
+ * turned into a way to send mail from our domain to an arbitrary inbox. Passing
+ * one from here would be the first step to that being allowed.
+ *
+ * Resolves to the address it went to. Throws with a sentence the owner can act
+ * on, because every failure here has a different fix: a missing address is a
+ * form to fill in, a cooldown is a wait, a provider error is neither.
+ */
+export async function sendDoorbellTest(): Promise<string> {
+  const { data, error } = await supabase.functions.invoke("send-doorbell-test", {
+    body: {},
+  });
+
+  if (error) {
+    // FunctionsHttpError keeps the body on context; the status alone cannot
+    // tell "no address saved" from "too soon", and those are different actions.
+    let payload: { error?: string; retry_after?: number; detail?: string } = {};
+    try {
+      payload = await (error as { context?: Response }).context?.json();
+    } catch {
+      // Body already consumed or not JSON. Fall through to the generic message.
+    }
+
+    switch (payload.error) {
+      case "no-doorbell-email":
+        throw new Error("Save a doorbell address first, then send a test to it.");
+      case "too-soon":
+        throw new Error(
+          `Just sent one. Try again in ${payload.retry_after ?? 60} seconds.`,
+        );
+      case "no-venue":
+        throw new Error("This account has no venue yet.");
+      case "no-resend-key":
+        throw new Error("Email is not configured on the server. Nothing was sent.");
+      default:
+        throw new Error(
+          payload.detail
+            ? `The message could not be sent: ${payload.detail}`
+            : "The message could not be sent. Try again in a moment.",
+        );
+    }
+  }
+
+  return (data as { to?: string })?.to ?? "";
 }
 
 export async function setAcceptingBookings(venueId: string, accepting: boolean): Promise<void> {
@@ -325,12 +385,17 @@ export async function setAcceptingBookings(venueId: string, accepting: boolean):
  * deleted by a round trip through a control that can only express one range.
  * Anything beyond on/off belongs on the calendar screen.
  */
+/**
+ * Returns the id of the row it created, or null when the day was closed. The
+ * calendar needs that id to write times back to the row it just opened without
+ * a round trip through a refetch.
+ */
 export async function setDayOpen(
   venueId: string,
   dayOfWeek: number,
   open: boolean,
   defaults: { opensAt: string; closesAt: string } = { opensAt: "11:00", closesAt: "23:00" },
-): Promise<void> {
+): Promise<string | null> {
   if (!open) {
     const { error } = await supabase
       .from("availability_hours")
@@ -338,15 +403,94 @@ export async function setDayOpen(
       .eq("venue_id", venueId)
       .eq("day_of_week", dayOfWeek);
     if (error) throw new Error(error.message);
-    return;
+    return null;
   }
 
-  const { error } = await supabase.from("availability_hours").insert({
-    venue_id: venueId,
-    day_of_week: dayOfWeek,
-    opens_at: defaults.opensAt,
-    closes_at: defaults.closesAt,
-  });
+  const { data, error } = await supabase
+    .from("availability_hours")
+    .insert({
+      venue_id: venueId,
+      day_of_week: dayOfWeek,
+      opens_at: defaults.opensAt,
+      closes_at: defaults.closesAt,
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  return (data as { id: string }).id;
+}
+
+/**
+ * Updates one availability_hours row by id.
+ *
+ * By id, not by (venue, day), because the table allows several rows per day for
+ * split shifts. A write keyed on the day would rewrite every shift a venue has
+ * to whatever single range the editor happens to be showing.
+ */
+export async function updateDayHours(
+  id: string,
+  opensAt: string,
+  closesAt: string,
+): Promise<void> {
+  // Checked before the write so the owner gets a sentence. The
+  // availability_hours_order constraint would otherwise reject this as
+  // 'new row for relation "availability_hours" violates check constraint
+  // "availability_hours_order"'.
+  if (closesAt <= opensAt) {
+    throw new Error("Closing time has to be after opening time.");
+  }
+
+  const { error } = await supabase
+    .from("availability_hours")
+    .update({ opens_at: opensAt, closes_at: closesAt })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+// ---- Blocked dates -----------------------------------------------------------
+//
+// availability_overrides is the same table behind V3 date overrides and V6 date
+// blocking. Only the closed case is written here: an override that opens a
+// normally-closed date needs times, and there is no UI for that yet.
+
+export interface BlockedDate {
+  id: string;
+  /** "2026-08-20" */
+  date: string;
+  reason: string | null;
+}
+
+export async function getBlockedDates(): Promise<BlockedDate[]> {
+  const { data, error } = await supabase
+    .from("availability_overrides")
+    .select("id, date, reason, is_closed")
+    .eq("is_closed", true)
+    .order("date", { ascending: true });
+
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    date: String(r.date).slice(0, 10),
+    reason: r.reason,
+  }));
+}
+
+export async function blockDate(venueId: string, ymd: string): Promise<void> {
+  // Upsert on the (venue_id, date) unique constraint rather than insert: a date
+  // already carrying an override would otherwise fail with a duplicate-key error
+  // that reads, to an owner, as the app refusing to close on a day it is already
+  // closed.
+  const { error } = await supabase
+    .from("availability_overrides")
+    .upsert(
+      { venue_id: venueId, date: ymd, is_closed: true, opens_at: null, closes_at: null },
+      { onConflict: "venue_id,date" },
+    );
+  if (error) throw new Error(error.message);
+}
+
+export async function unblockDate(id: string): Promise<void> {
+  const { error } = await supabase.from("availability_overrides").delete().eq("id", id);
   if (error) throw new Error(error.message);
 }
 
@@ -389,6 +533,51 @@ export async function createPriceItem(offeringId: string, patch: PriceItemPatch)
     sort_order: Math.floor(Date.now() / 1000),
   });
   if (error) throw new Error(error.message);
+}
+
+export type NewOffering = {
+  name: string;
+  capacity: number;
+  durationMinutes: number;
+  /** The first, required line item. An offering cannot be created without one. */
+  priceName: string;
+  priceCents: number;
+  basis: PricingBasis;
+};
+
+/**
+ * Creates an offering and its first price in one transaction.
+ *
+ * Via RPC rather than two inserts because the two halves are one fact. Doing it
+ * client-side means a failure between them leaves an offering with no price
+ * items, which compute_offering_total scores as zero and the matcher offers to a
+ * crew as a free booking. From this screen that state looks like an offering
+ * someone has not finished filling in.
+ */
+export async function createOffering(venueId: string, patch: NewOffering): Promise<string> {
+  if (!patch.name.trim()) throw new Error("Give this experience a name.");
+  if (!Number.isFinite(patch.capacity) || patch.capacity < 1) {
+    throw new Error("How many people fit? Enter at least 1.");
+  }
+  if (!Number.isFinite(patch.durationMinutes) || patch.durationMinutes <= 0) {
+    throw new Error("How long does it run? Enter a number of minutes.");
+  }
+  if (!Number.isFinite(patch.priceCents) || patch.priceCents <= 0) {
+    throw new Error("Enter a price greater than zero.");
+  }
+
+  const { data, error } = await supabase.rpc("create_offering_with_price", {
+    p_venue_id: venueId,
+    p_name: patch.name.trim(),
+    p_capacity: patch.capacity,
+    p_duration_minutes: patch.durationMinutes,
+    p_price_cents: patch.priceCents,
+    p_price_name: patch.priceName.trim() || "Admission",
+    p_basis: patch.basis,
+  });
+
+  if (error) throw new Error(error.message);
+  return data as string;
 }
 
 export async function updatePriceItem(id: string, patch: PriceItemPatch): Promise<void> {

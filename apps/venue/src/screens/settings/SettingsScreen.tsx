@@ -18,6 +18,8 @@ import {
   updatePriceItem,
   removePriceItem,
   removeOffering,
+  createOffering,
+  sendDoorbellTest,
 } from "../../data/repo.js";
 import type {
   OfferingView,
@@ -27,7 +29,7 @@ import type {
 } from "../../data/repo.js";
 import type { PricingBasis } from "@aventure/shared";
 import { formatPriceItem } from "../../lib/format.js";
-import { toE164 } from "../../lib/phone.js";
+import { isEmail, normaliseEmail } from "../../lib/email.js";
 import { useAuth } from "../../lib/auth/AuthProvider.js";
 import { Card } from "../../components/ui.js";
 import { Field } from "../../onboarding/components/Field.js";
@@ -163,7 +165,11 @@ export function SettingsScreen() {
         <VenueBasicsSection venue={venue.data} />
       </div>
       <div id="offerings" className="scroll-mt-6">
-        <OfferingsSection offerings={offerings.data} reload={offerings.refetch} />
+        <OfferingsSection
+          venueId={venue.data?.id ?? null}
+          offerings={offerings.data}
+          reload={offerings.refetch}
+        />
       </div>
       <AvailabilitySection
         venueId={venue.data?.id ?? null}
@@ -285,12 +291,74 @@ function Toggle({
   );
 }
 
+// The one control on this screen that proves something rather than asserting it.
+//
+// It sends a real message through the same provider a real booking request uses.
+// That is the entire point: onboarding used to offer a "Send a test text" that
+// sent nothing and a "Yes, it works" that recorded a verification nobody had
+// performed. An owner cannot tell a fake round trip from a real one, so the only
+// safe version is the real one.
+//
+// Deliberately does NOT say "verified" on success. Resend accepting a message is
+// not proof it was delivered, and certainly not that anyone read it. It reports
+// exactly what happened -- we sent one, here is where it went -- and leaves the
+// judgement to the person who can actually go and look in the inbox.
+function DoorbellTest({ dirty }: { dirty: boolean }) {
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [message, setMessage] = useState<string | null>(null);
+
+  async function send() {
+    setState("sending");
+    setMessage(null);
+    try {
+      const to = await sendDoorbellTest();
+      setState("sent");
+      setMessage(to);
+    } catch (e) {
+      setState("error");
+      setMessage(e instanceof Error ? e.message : "The message could not be sent.");
+    }
+  }
+
+  return (
+    <div className="rounded-md bg-cream px-4 py-3.5">
+      {state === "sent" ? (
+        <p className="text-sm text-ink">
+          <span className="font-semibold text-success">Test sent</span> to{" "}
+          <span className="font-semibold">{message}</span>. If it does not turn up,
+          the address is wrong or the mail is being filtered, and a real booking
+          request would go the same way.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-muted-dark">
+            {dirty
+              ? "Save your changes first, then send a test to the new address."
+              : "Send yourself a test to check a booking request would actually arrive."}
+          </p>
+          <Button
+            variant="secondary"
+            onClick={() => void send()}
+            disabled={state === "sending" || dirty}
+            className="shrink-0"
+          >
+            {state === "sending" ? "Sending…" : "Send a test"}
+          </Button>
+        </div>
+      )}
+      {state === "error" && message ? (
+        <p className="mt-2 text-sm font-medium text-error">{message}</p>
+      ) : null}
+    </div>
+  );
+}
+
 // ---- Venue basics -----------------------------------------------------------
 interface BasicsDraft {
   name: string;
   address: string;
   contactName: string;
-  doorbellPhone: string;
+  doorbellEmail: string;
 }
 
 function VenueBasicsSection({ venue }: { venue: VenueSummary | null }) {
@@ -299,7 +367,7 @@ function VenueBasicsSection({ venue }: { venue: VenueSummary | null }) {
         name: venue.name,
         address: venue.address,
         contactName: venue.contactName,
-        doorbellPhone: venue.doorbellPhone,
+        doorbellEmail: venue.doorbellEmail,
       }
     : null;
 
@@ -308,22 +376,22 @@ function VenueBasicsSection({ venue }: { venue: VenueSummary | null }) {
     async (next) => {
       if (!venue) throw new Error("Venue is still loading.");
       // Normalise before the write, not after. The database constraint would
-      // reject a malformed number with a Postgres error string that means
+      // reject a malformed address with a Postgres error string that means
       // nothing to a venue owner, so translate here and fail with words.
-      const phone = toE164(next.doorbellPhone);
-      if (!phone) {
+      const email = normaliseEmail(next.doorbellEmail);
+      if (!isEmail(email)) {
         throw new Error(
-          "That phone number does not look complete. Use a full number like 416 555 0148.",
+          "That does not look like an email address. Booking requests would go nowhere.",
         );
       }
       if (!next.name.trim()) throw new Error("A venue needs a name.");
-      await updateVenueBasics(venue.id, { ...next, doorbellPhone: phone });
+      await updateVenueBasics(venue.id, { ...next, doorbellEmail: email });
       // Echo the stored form back so the field shows what is actually saved.
-      return { ...next, doorbellPhone: phone };
+      return { ...next, doorbellEmail: email };
     },
   );
 
-  const phoneOk = draft ? toE164(draft.doorbellPhone) !== null : true;
+  const emailOk = draft ? isEmail(draft.doorbellEmail) : true;
 
   return (
     <SectionCard
@@ -356,31 +424,42 @@ function VenueBasicsSection({ venue }: { venue: VenueSummary | null }) {
               onChange={(e) => update({ ...draft, contactName: e.target.value })}
             />
             <Field
-              label="Doorbell SMS number"
-              type="tel"
-              hint="Where a text lands when a crew wants to book."
-              value={draft.doorbellPhone}
+              label="Doorbell email"
+              type="email"
+              hint="Where a booking request lands. Use the address someone actually watches."
+              value={draft.doorbellEmail}
               onChange={(e) => {
                 setStatus("idle");
                 setError(null);
-                update({ ...draft, doorbellPhone: e.target.value });
+                update({ ...draft, doorbellEmail: e.target.value });
               }}
               error={
-                draft.doorbellPhone.trim() && !phoneOk
-                  ? "Not a complete number. A booking text would go nowhere."
+                draft.doorbellEmail.trim() && !emailOk
+                  ? "Not a complete address. A booking request would go nowhere."
                   : undefined
               }
             />
           </div>
 
-          {/* doorbell_verified is false for every venue that exists, because
-              nothing sends a verification SMS yet. Saying so is better than an
-              owner assuming a number they typed once has been proven to work. */}
-          {venue && !venue.doorbellVerified && phoneOk ? (
-            <p className="rounded-md bg-cream px-4 py-3 text-sm text-muted-dark">
-              We have not sent a test text to this number yet, so we cannot confirm
-              booking requests will reach it. Verification arrives with SMS.
+          {/* Two different states, and conflating them is how an owner ends up
+              believing a blank field is fine.
+
+              Empty is the dangerous one: doorbell_recipient() coalesces to the
+              owner's login, so requests still arrive, just at the address the
+              separate field exists to avoid. Nothing looks broken.
+
+              Set-but-unproven is the honest caveat: doorbell_verified is false
+              for every venue, an owner cannot set it (the column is outside the
+              update grant), and it only flips when something has actually
+              delivered. */}
+          {venue && !draft.doorbellEmail.trim() ? (
+            <p className="rounded-md border border-primary/40 bg-primary/5 px-4 py-3 text-sm text-ink">
+              <span className="font-semibold">No doorbell address set.</span> Booking
+              requests are going to your login address instead. Add the address your
+              front desk watches.
             </p>
+          ) : venue && emailOk ? (
+            <DoorbellTest dirty={dirty} />
           ) : null}
         </>
       ) : (
@@ -607,10 +686,148 @@ function AddPriceItem({ offeringId, onAdded }: { offeringId: string; onAdded: ()
   );
 }
 
+// Creating an offering asks for a price in the same form, because the database
+// will not accept one without it. An offering with no price items totals zero
+// and is bookable for free, and the version of this form that let you "add the
+// price later" would have made that state reachable in one tap.
+function AddOffering({ venueId, onAdded }: { venueId: string; onAdded: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [capacity, setCapacity] = useState("");
+  const [duration, setDuration] = useState("");
+  const [priceName, setPriceName] = useState("Admission");
+  const [amount, setAmount] = useState("");
+  const [basis, setBasis] = useState<PricingBasis>("per_person");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!open) {
+    return (
+      <Button variant="secondary" size="md" onClick={() => setOpen(true)}>
+        Add an experience
+      </Button>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-dashed border-divider p-4">
+      <p className="text-sm font-semibold text-ink">New experience</p>
+
+      <Field
+        label="What is it called"
+        hint="What a crew will see. Bouldering session, The Lost Vault, Lane hire."
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        autoFocus
+      />
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field
+          label="How many people fit"
+          type="number"
+          min={1}
+          step="1"
+          inputMode="numeric"
+          value={capacity}
+          onChange={(e) => setCapacity(e.target.value)}
+        />
+        <Field
+          label="How long, in minutes"
+          type="number"
+          min={1}
+          step="5"
+          inputMode="numeric"
+          value={duration}
+          onChange={(e) => setDuration(e.target.value)}
+        />
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-[1fr_7rem]">
+        <Field
+          label="First price line"
+          hint="You can add more after, like shoe rental."
+          value={priceName}
+          onChange={(e) => setPriceName(e.target.value)}
+        />
+        <Field
+          label="Amount"
+          type="number"
+          min={0}
+          step="0.01"
+          inputMode="decimal"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+        />
+      </div>
+
+      <label className="flex items-center gap-2 text-sm text-ink">
+        <span className="text-muted-dark">Charged</span>
+        <select
+          value={basis}
+          onChange={(e) => setBasis(e.target.value as PricingBasis)}
+          className="h-10 rounded-md border border-divider bg-card px-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <option value="per_person">per person</option>
+          <option value="per_group">per group</option>
+          <option value="flat">once per booking</option>
+        </select>
+      </label>
+
+      {error ? (
+        <p role="alert" className="text-sm font-medium text-error">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="flex items-center justify-end gap-3">
+        <Button variant="ghost" size="md" disabled={busy} onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+        <Button
+          size="md"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError(null);
+            try {
+              await createOffering(venueId, {
+                name,
+                capacity: parseInt(capacity, 10),
+                durationMinutes: parseInt(duration, 10),
+                priceName,
+                priceCents: Math.round((parseFloat(amount) || 0) * 100),
+                basis,
+              });
+              setName("");
+              setCapacity("");
+              setDuration("");
+              setPriceName("Admission");
+              setAmount("");
+              setOpen(false);
+              onAdded();
+            } catch (e) {
+              setError(e instanceof Error ? e.message : "That did not save.");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? "Adding…" : "Add experience"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function OfferingsSection({
+  venueId,
   offerings,
   reload,
 }: {
+  // Null while the venue row is in flight. The add form needs a real id to
+  // write against, so it stays hidden rather than rendering a button that
+  // cannot work yet.
+  venueId: string | null;
   offerings: OfferingView[] | null;
   reload: () => void;
 }) {
@@ -680,20 +897,16 @@ function OfferingsSection({
               </div>
             </div>
           ))}
-          {/* Was a <Link to="/settings"> reading "Add or remove an offering",
-              on the settings page itself. Clicking it did nothing at all.
-
-              A dead control is worse than a missing one: it tells the owner the
-              capability exists and that they are failing to find it. The venue
-              who reported this had been trying to remove an offering and
-              concluded the app was broken, which it was, just not where they
-              were looking. Says what is true until the editor exists. */}
-          <div className="pt-4">
-            <p className="text-sm text-muted-dark">
-              Adding and removing offerings is not built yet. Email us and we will
-              change it for you, usually the same day.
-            </p>
-          </div>
+          {/* This spot has held two different apologies. First a
+              <Link to="/settings"> reading "Add or remove an offering", on the
+              settings page itself, which did nothing at all. Then an honest note
+              saying the editor did not exist and to email us. Now it is the
+              editor. */}
+          {venueId ? (
+            <div className="pt-4">
+              <AddOffering venueId={venueId} onAdded={reload} />
+            </div>
+          ) : null}
         </div>
       ) : (
         <p className="text-muted-dark">Loading…</p>

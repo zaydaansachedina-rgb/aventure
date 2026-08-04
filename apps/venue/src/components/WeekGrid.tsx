@@ -110,19 +110,32 @@ export interface DayHours {
   open: boolean;
   opensAt: string;
   closesAt: string;
+  /**
+   * The availability_hours row behind this day, or null when the day is closed
+   * and no row exists. Carried so the calendar can write a time change back to
+   * a specific row: the table allows several rows per day (split shifts), and a
+   * write keyed on (venue, day) would flatten them all into one.
+   */
+  id: string | null;
 }
 
 // Builds all 7 days (closed for any day missing from the source ranges) —
 // shared by the Calendar editor and the Dashboard's read-only embed so a
 // venue's hours render identically on both surfaces.
 export function seedHours(
-  ranges: { dayOfWeek: number; opensAt: string; closesAt: string }[],
+  ranges: { id?: string; dayOfWeek: number; opensAt: string; closesAt: string }[],
 ): DayHours[] {
   return Array.from({ length: 7 }, (_, i) => {
     const r = ranges.find((x) => x.dayOfWeek === i);
     return r
-      ? { dayOfWeek: i, open: true, opensAt: r.opensAt, closesAt: r.closesAt }
-      : { dayOfWeek: i, open: false, opensAt: "11:00", closesAt: "23:00" };
+      ? {
+          dayOfWeek: i,
+          open: true,
+          opensAt: r.opensAt,
+          closesAt: r.closesAt,
+          id: r.id ?? null,
+        }
+      : { dayOfWeek: i, open: false, opensAt: "11:00", closesAt: "23:00", id: null };
   });
 }
 
@@ -191,6 +204,9 @@ export function WeekGrid({
               open: false,
               opensAt: "11:00",
               closesAt: "23:00",
+              // No row exists for a day with no hours, which is what closed
+              // means in this schema.
+              id: null,
             };
             const isBlocked = blocked.includes(d.ymd);
             return (

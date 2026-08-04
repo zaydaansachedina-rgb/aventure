@@ -154,10 +154,19 @@ export interface Venue {
   venueTypeOther: string | null; // only when venueType = 'other'
   contactName: string;
 
-  // Doorbell SMS (V1 "Verify number")
-  doorbellPhone: string;
+  // The doorbell: where a booking request is delivered.
+  //
+  // Email, not SMS, since 2026-08-13. Buying a phone number requires government
+  // ID verification, so delivery moved to Resend. doorbellPhone is kept because
+  // the founding venues have numbers stored and it is the only phone contact we
+  // hold for them, but nothing sends to it.
+  doorbellEmail: string | null; // null falls back to the owner's login address
+  doorbellPhone: string | null; // legacy, never sent to
+  /** Only something that actually delivered may set this. Owners cannot. */
   doorbellVerified: boolean;
   doorbellVerifiedAt: ISODateString | null;
+  /** Last test message the provider accepted. An attempt, not a delivery. */
+  doorbellTestSentAt: ISODateString | null;
 
   // Address: raw typeahead string + structured fields from Places geocode.
   addressRaw: string | null;
