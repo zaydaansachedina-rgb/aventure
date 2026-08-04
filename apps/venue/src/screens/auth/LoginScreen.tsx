@@ -23,12 +23,67 @@ import { mapAuthError } from "../../lib/auth/errors.js";
 
 type Stage = "email" | "code";
 
+/**
+ * Where we are in the two-step sign-in, kept across a reload.
+ *
+ * This screen sends a code to an inbox and then asks for it, so the one action
+ * the flow REQUIRES is leaving the page. On a phone, switching to the mail app
+ * and back very often reloads the tab. With stage and email in useState alone,
+ * that dropped the owner back on the email step and made them retype their
+ * address to enter a code they had already gone and fetched. The step that is
+ * mandatory was the step that broke it.
+ *
+ * sessionStorage, not localStorage: this should survive a reload of THIS tab and
+ * nothing more. A half-finished sign-in has no business outliving the tab or
+ * appearing in a new one.
+ */
+const PENDING_KEY = "aventure.venue.pendingSignIn";
+// Supabase OTPs last about an hour. Past that, resuming would drop someone onto
+// a code field whose code is already dead, which is worse than starting over.
+const PENDING_TTL_MS = 55 * 60 * 1000;
+
+type Pending = { email: string; sentAt: number };
+
+function readPending(): Pending | null {
+  try {
+    const raw = sessionStorage.getItem(PENDING_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Pending;
+    if (!parsed?.email || Date.now() - parsed.sentAt > PENDING_TTL_MS) {
+      sessionStorage.removeItem(PENDING_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    // Private browsing can throw on sessionStorage. Losing the resume is a
+    // worse sign-in, not a broken one.
+    return null;
+  }
+}
+
+function writePending(value: Pending | null) {
+  try {
+    if (value) sessionStorage.setItem(PENDING_KEY, JSON.stringify(value));
+    else sessionStorage.removeItem(PENDING_KEY);
+  } catch {
+    /* see readPending */
+  }
+}
+
 export function LoginScreen() {
-  const [stage, setStage] = useState<Stage>("email");
-  const [email, setEmail] = useState("");
+  // Read once during the initial render, not in an effect: an effect would paint
+  // the email step first and then snap to the code step, which reads as the app
+  // losing the sign-in and then changing its mind.
+  const [resumed] = useState(readPending);
+  const [stage, setStage] = useState<Stage>(resumed ? "code" : "email");
+  const [email, setEmail] = useState(resumed?.email ?? "");
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(
+    resumed
+      ? `Enter the six-digit code we sent to ${resumed.email}. If it has expired, request a new one below.`
+      : null,
+  );
   // Ref-backed rather than state-backed: a double-click fires both handlers in
   // the same tick, before a state update has re-rendered the disabled button.
   const pending = useRef(false);
@@ -71,6 +126,9 @@ export function LoginScreen() {
         },
       });
       if (sendError) throw sendError;
+      // Recorded BEFORE the owner leaves to go and read it, because leaving is
+      // the next thing the flow asks them to do.
+      writePending({ email: email.trim(), sentAt: Date.now() });
       setStage("code");
       // One instruction, because there is now one thing in the email. The old
       // copy hedged across both template formats; naming a link that is no
@@ -98,6 +156,9 @@ export function LoginScreen() {
         type: "email",
       });
       if (verifyError) throw verifyError;
+      // Signed in. Clear the resume marker so a later visit to /login starts
+      // clean rather than resuming a sign-in that already succeeded.
+      writePending(null);
       // No navigate() here. AuthProvider owns routing: it sees the session
       // arrive, resolves whether this account has a venue, and sends the owner
       // to the dashboard or to onboarding. Racing it from here would fight the
@@ -184,6 +245,10 @@ export function LoginScreen() {
                 type="button"
                 variant="ghost"
                 onClick={() => {
+                  // Explicitly starting over, so drop the resume marker too.
+                  // Without this a reload would drag them back to the code step
+                  // for the address they just said was the wrong one.
+                  writePending(null);
                   setStage("email");
                   setCode("");
                   setError(null);
