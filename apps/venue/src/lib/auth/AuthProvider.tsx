@@ -166,7 +166,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     if (status === "needs_onboarding") {
-      if (path !== ONBOARDING && !isPublic(path)) navigate(ONBOARDING, { replace: true });
+      if (path === ONBOARDING) return;
+      // isPublic covers the doorbell, which a signed-in owner may legitimately
+      // be answering and must not be yanked out of. It ALSO covers /login,
+      // which they must not be left sitting on.
+      //
+      // Getting this wrong made a correct sign-in look like a rejected code.
+      // verifyOtp succeeds, venueLoaded flips false, status becomes 'loading',
+      // and Routed swaps the whole tree for <Booting/>. That unmounts
+      // LoginScreen. If the guard then declines to redirect because /login is
+      // "public", the tree remounts a FRESH LoginScreen at the email step, and
+      // the owner sees their code silently return them to square one. They had
+      // typed it correctly; there was nowhere for them to go.
+      //
+      // AUTH_ONLY is the carve-out: pages that only make sense without a
+      // session. The 'ready' branch below already treats them this way.
+      if (isPublic(path) && !AUTH_ONLY.includes(path)) return;
+      navigate(ONBOARDING, { replace: true });
       return;
     }
 

@@ -12,13 +12,32 @@ import { isAuthApiError, isAuthRetryableFetchError } from "@supabase/supabase-js
 import type { AuthFailure } from "./types.js";
 
 export function mapAuthError(error: unknown): AuthFailure {
-  // Fetch-level failure: the request never got a clean response from Supabase
-  // (offline, DNS, TLS). Distinct from a wrong code.
+  // auth-js throws AuthRetryableFetchError for two unrelated situations and
+  // distinguishes them ONLY by status: 0 when fetch itself rejected (offline,
+  // DNS, TLS, CSP), and the real code when the server answered 500-504 or one
+  // of the Cloudflare 52x. See NETWORK_ERROR_CODES in auth-js lib/fetch.js.
+  //
+  // Collapsing both into "check your network" is actively harmful. A broken
+  // SMTP config makes GoTrue return 500 "Error sending magic link email", and
+  // this screen then told an operator with perfect connectivity to check their
+  // network. That cost a real debugging session. Split them.
   if (isAuthRetryableFetchError(error)) {
+    const status = error.status ?? 0;
+    if (status === 0) {
+      return {
+        kind: "network",
+        message: "No connection. Check your network and try again.",
+        code: null,
+      };
+    }
     return {
-      kind: "network",
-      message: "No connection. Check your network and try again.",
-      code: null,
+      kind: "server_error",
+      // Does not invite an immediate retry. A 5xx here is nearly always our
+      // mail provider refusing the send, so retrying hits the identical broken
+      // config and spends the venue's rate limit for nothing.
+      message:
+        "We could not send that email. This is a problem on our side, not with your account. Please let us know if it keeps happening.",
+      code: `http_${status}`,
     };
   }
 

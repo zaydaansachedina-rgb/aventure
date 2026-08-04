@@ -19,6 +19,7 @@ export type AuthFailureKind =
   | "rate_limited"
   | "user_banned"
   | "network"
+  | "server_error"
   | "pre_supabase"
   | "unknown";
 
