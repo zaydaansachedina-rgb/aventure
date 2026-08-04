@@ -24,18 +24,24 @@ import { mapAuthError } from "../../lib/auth/errors.js";
 type Stage = "email" | "code";
 
 /**
- * Where we are in the two-step sign-in, kept across a reload.
+ * Where we are in the two-step sign-in, kept across leaving the page entirely.
  *
  * This screen sends a code to an inbox and then asks for it, so the one action
- * the flow REQUIRES is leaving the page. On a phone, switching to the mail app
- * and back very often reloads the tab. With stage and email in useState alone,
- * that dropped the owner back on the email step and made them retype their
- * address to enter a code they had already gone and fetched. The step that is
- * mandatory was the step that broke it.
+ * the flow REQUIRES is leaving. With stage and email in useState alone, coming
+ * back dropped the owner on the email step and made them retype their address
+ * to enter a code they had already gone and fetched.
  *
- * sessionStorage, not localStorage: this should survive a reload of THIS tab and
- * nothing more. A half-finished sign-in has no business outliving the tab or
- * appearing in a new one.
+ * localStorage, NOT sessionStorage. The first version of this used
+ * sessionStorage on the reasoning that a half-finished sign-in should not
+ * outlive its tab. That was tidy and it broke the exact case the fix existed
+ * for: sessionStorage is scoped to ONE TAB, and on a phone, going to the mail
+ * app and back is very often not the same tab. The browser evicts it under
+ * memory pressure, or tapping through opens a fresh one. Resuming worked on a
+ * reload and failed the moment anyone actually did the thing.
+ *
+ * The TTL below is what provides the hygiene, not the storage type. What
+ * survives is an email address for under an hour, not a credential; the code
+ * itself only ever exists in the owner's inbox.
  */
 const PENDING_KEY = "aventure.venue.pendingSignIn";
 // Supabase OTPs last about an hour. Past that, resuming would drop someone onto
@@ -46,25 +52,25 @@ type Pending = { email: string; sentAt: number };
 
 function readPending(): Pending | null {
   try {
-    const raw = sessionStorage.getItem(PENDING_KEY);
+    const raw = localStorage.getItem(PENDING_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Pending;
     if (!parsed?.email || Date.now() - parsed.sentAt > PENDING_TTL_MS) {
-      sessionStorage.removeItem(PENDING_KEY);
+      localStorage.removeItem(PENDING_KEY);
       return null;
     }
     return parsed;
   } catch {
-    // Private browsing can throw on sessionStorage. Losing the resume is a
-    // worse sign-in, not a broken one.
+    // Private browsing can throw on localStorage. Losing the resume is a worse
+    // sign-in, not a broken one.
     return null;
   }
 }
 
 function writePending(value: Pending | null) {
   try {
-    if (value) sessionStorage.setItem(PENDING_KEY, JSON.stringify(value));
-    else sessionStorage.removeItem(PENDING_KEY);
+    if (value) localStorage.setItem(PENDING_KEY, JSON.stringify(value));
+    else localStorage.removeItem(PENDING_KEY);
   } catch {
     /* see readPending */
   }
