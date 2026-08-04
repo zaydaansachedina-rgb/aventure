@@ -247,5 +247,28 @@ for (const role of ["anon", "authenticated"]) {
   await db.exec(`reset role`);
 }
 
+// service_role MUST be able to. `revoke execute ... from public` strips the
+// implicit grant every role holds, service_role included, and SECURITY DEFINER
+// does not rescue it -- that governs whose privileges apply inside the body, not
+// who may call it. Without an explicit grant the Edge Function that drives all
+// of this fails on its first RPC with 42501, and no negative test would notice.
+await db.exec(`set role service_role`);
+for (const [sql, args, name] of [
+  [`select public.match_crew_request($1)`, [REQ], "match_crew_request"],
+  [`select * from public.ping_next_venue($1)`, [REQ], "ping_next_venue"],
+  [`select public.expire_due_pings()`, [], "expire_due_pings"],
+  [`select public.doorbell_recipient($1)`, [CHEAP], "doorbell_recipient"],
+]) {
+  let ok = true;
+  try {
+    await db.query(sql, args);
+  } catch (e) {
+    ok = false;
+    check(`service_role can execute ${name}`, false, `${e?.code}: ${e?.message}`);
+  }
+  if (ok) check(`service_role can execute ${name}`, true);
+}
+await db.exec(`reset role`);
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

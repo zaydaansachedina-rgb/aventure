@@ -279,6 +279,26 @@ const { rows: crewOfferings } = await db.query(
 );
 check("a crew user reads the published offering too (needed for capacity)", crewOfferings[0].n === 1);
 
+// The read above is the real assertion for 20260809000000. A policy expression
+// runs as the querying role, so if that migration had revoked EXECUTE from
+// authenticated along with anon, this read would fail with "permission denied
+// for function" rather than returning a row.
+check("...which proves authenticated kept EXECUTE on the publication helpers", crewOfferings[0].n === 1);
+
+await db.exec(`reset role`);
+await db.exec(`set role anon`);
+let anonProbe = false;
+try {
+  await db.query(`select public.offering_is_published($1)`, [CLIMB]);
+  anonProbe = true;
+} catch (e) {
+  anonProbe = e?.code !== "42501";
+}
+check("anon cannot probe publication status over rpc", !anonProbe);
+await db.exec(`reset role`);
+await db.exec(`set role authenticated`);
+await db.query(`select set_config('app.test_uid', $1, false)`, [CREW]);
+
 // Crew: pause the venue and the pricing disappears.
 await db.exec(`reset role`);
 await db.query(`update public.venues set accepting_bookings = false where id = $1`, [GYM]);

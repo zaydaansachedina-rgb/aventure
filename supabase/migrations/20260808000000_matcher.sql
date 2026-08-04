@@ -55,6 +55,7 @@ as $$
 $$;
 
 revoke execute on function public.doorbell_recipient(uuid) from public, anon, authenticated;
+grant execute on function public.doorbell_recipient(uuid) to service_role;
 
 -- ---- 1. Fan out --------------------------------------------------------------
 create or replace function public.match_crew_request(p_crew_request_id uuid)
@@ -139,7 +140,13 @@ begin
 end;
 $$;
 
+-- The grant is not optional. `revoke ... from public` strips the implicit grant
+-- every role holds, service_role included, so without this the Edge Function
+-- that drives all of it fails on its first call with 42501. Being SECURITY
+-- DEFINER does not help: that governs whose privileges apply INSIDE the body,
+-- not who is allowed to call it.
 revoke execute on function public.match_crew_request(uuid) from public, anon, authenticated;
+grant execute on function public.match_crew_request(uuid) to service_role;
 
 -- ---- 2. Ping the top live rung ------------------------------------------------
 create or replace function public.ping_next_venue(p_crew_request_id uuid)
@@ -245,6 +252,7 @@ end;
 $$;
 
 revoke execute on function public.ping_next_venue(uuid) from public, anon, authenticated;
+grant execute on function public.ping_next_venue(uuid) to service_role;
 
 -- ---- 3. Let a stale ping die --------------------------------------------------
 -- Without this the ladder stops at the first venue that simply does not answer,
@@ -281,3 +289,4 @@ end;
 $$;
 
 revoke execute on function public.expire_due_pings() from public, anon, authenticated;
+grant execute on function public.expire_due_pings() to service_role;
