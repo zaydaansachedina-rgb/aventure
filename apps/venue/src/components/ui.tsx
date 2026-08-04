@@ -3,9 +3,16 @@ import type { ReactNode } from "react";
 import { cn } from "@aventure/shared/design";
 import type { BookingStatus, PayoutStatus } from "@aventure/shared";
 
+// p-6 sm:p-8, matching StepShell rather than the design system's §4 table.
+//
+// That table specifies 18px card padding, and §5 immediately after it defines the
+// device as 390x844 -- it is a phone spec, and this is a desktop dashboard. The
+// onboarding wizard was already built at 24/32px, so the app disagreed with
+// itself: the wizard felt right and the dashboard felt cramped. This is the
+// dashboard catching up, not a new opinion.
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className={cn("rounded-lg border border-divider bg-card p-5 shadow-sm", className)}>
+    <div className={cn("rounded-lg border border-divider bg-card p-6 shadow-sm sm:p-8", className)}>
       {children}
     </div>
   );
@@ -13,7 +20,7 @@ export function Card({ className, children }: { className?: string; children: Re
 
 export function SectionHeading({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mb-3 flex items-center justify-between">
+    <div className="mb-4 flex items-center justify-between">
       <h2 className="font-display text-lg font-semibold text-ink">{children}</h2>
       {action}
     </div>

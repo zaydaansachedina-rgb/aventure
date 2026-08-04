@@ -31,7 +31,7 @@ export function StepShell({
       </h1>
       {subline ? <p className="mt-2 text-muted-dark">{subline}</p> : null}
 
-      <div className="mt-6 flex flex-col gap-5">{children}</div>
+      <div className="mt-6 flex flex-col gap-6">{children}</div>
 
       <div className="mt-8 flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
         {onBack ? (

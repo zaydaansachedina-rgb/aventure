@@ -118,12 +118,12 @@ export function CalendarScreen() {
         </Card>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[400px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[400px_minmax(0,1fr)]">
         {/* ---- Weekly-hours editor + date blocking ---- */}
         <Card className="p-0">
           <div className="border-b border-divider px-5 pt-[18px] pb-[14px]">
             <h2 className="font-display text-lg font-semibold text-ink">Weekly hours</h2>
-            <p className="mt-0.5 text-xs text-muted">Toggle a day to open or close it.</p>
+            <p className="mt-1 text-xs text-muted">Toggle a day to open or close it.</p>
           </div>
 
           <div className="px-5 py-2">
@@ -220,7 +220,7 @@ export function CalendarScreen() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-divider px-5 pt-[18px] pb-[14px]">
             <div>
               <h2 className="font-display text-lg font-semibold text-ink">This week</h2>
-              <p className="mt-0.5 text-xs text-muted">{formatWeekRange(week.days)}</p>
+              <p className="mt-1 text-xs text-muted">{formatWeekRange(week.days)}</p>
             </div>
             <div className="flex items-center gap-4 text-xs text-muted">
               <span className="inline-flex items-center gap-1.5">

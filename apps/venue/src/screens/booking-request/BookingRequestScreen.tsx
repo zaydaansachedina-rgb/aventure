@@ -352,7 +352,7 @@ function Countdown({ expiresAt }: { expiresAt: string }) {
         {done ? (
           <>
             <p className="text-[13.5px] font-bold text-ink">Request timed out</p>
-            <p className="mt-0.5 text-[12.5px] leading-snug text-muted-dark">
+            <p className="mt-1 text-[12.5px] leading-snug text-muted-dark">
               No response in time, so we routed this crew to the next venue. They never had to wait.
             </p>
           </>
@@ -361,7 +361,7 @@ function Countdown({ expiresAt }: { expiresAt: string }) {
             <p className="text-[13.5px] font-bold text-ink">
               <span className="tabular-nums">{remaining}</span> left to respond
             </p>
-            <p className="mt-0.5 text-[12.5px] leading-snug text-muted-dark">
+            <p className="mt-1 text-[12.5px] leading-snug text-muted-dark">
               Respond by {formatDayLong(expiresAt)} at {formatTime(expiresAt)}. If you do not,
               we route this crew to the next venue so they never wait.
             </p>

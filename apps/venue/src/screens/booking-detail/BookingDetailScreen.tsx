@@ -253,7 +253,7 @@ function DetailRow({
       <dd className="font-semibold text-ink">
         {value}
         {hint ? (
-          <span className="mt-0.5 block text-sm font-normal text-muted-dark">
+          <span className="mt-1 block text-sm font-normal text-muted-dark">
             {hint}
           </span>
         ) : null}

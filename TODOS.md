@@ -107,4 +107,46 @@ dashboard stays owner-only. Phase 3 per `docs/product-spec.md` §13.
 **Priority:** P3
 **Depends on:** None.
 
+## Venue app (deferred from the 2026-08-04 /autoplan review)
+
+Full plan: `~/.gstack/projects/zaydaansachedina-rgb-aventure/main-venue-doorbell-spacing-pricing-plan.md`
+
+### Doorbell end to end
+
+**What:** Make the SMS doorbell actually reachable. The DB layer is done
+(`20260731020000_doorbell_token.sql`: `mint_doorbell_token`, `get_booking_by_token`,
+`respond_to_booking`) and `BookingRequestScreen` is live at the public route
+`/requests/:id`. Nothing reaches it, because nothing creates bookings.
+
+Needs, in order: a real backend service (`api/src/index.ts` is 34 lines of
+`node:http` with an in-memory array and no Supabase client, plus a deploy target);
+a Twilio account and credentials; a matcher that writes `booking_offers`; a
+`bookings.crew_request_id` column so sibling offers can be cancelled when one venue
+accepts; and the crew app creating `crew_requests` against real venues.
+
+**Why:** This is the actual product gap. The venue dashboard has nothing to display
+and the doorbell has nothing to ring, regardless of how either is styled or priced.
+
+**Context:** Split out of the spacing/pricing work at the 2026-08-04 premise gate.
+The three items shared no files and differed by roughly 10x in size; bundling meant
+two hours of work waiting on several days of it.
+
+**Effort:** L
+**Priority:** P1
+**Depends on:** A Twilio account, and a decision on where the backend runs.
+
+### DESIGN-SYSTEM.md §4 is a phone spec
+
+**What:** §4 gives card padding as 18px (16-20 range) and element gap as 12px. §5,
+immediately after, defines the device as 390x844. Two products read that one table:
+`apps/mobile` correctly, and `apps/venue` (a desktop dashboard) incorrectly.
+
+**Why:** Following it is what made the venue dashboard feel cramped. The venue app
+now uses 24/32px card padding, so the doc and the code disagree until this is fixed.
+Add a desktop column rather than leaving one table with two readings.
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** None.
+
 ## Completed

@@ -16,7 +16,9 @@ export function Field({ label, hint, error, id, ...props }: FieldProps) {
   const hintId = `${fieldId}-hint`;
 
   return (
-    <div className="flex flex-col gap-1.5">
+    // gap-2 (8px), the "tight" step of the scale. 6px read as the label being
+    // stuck to its input rather than paired with it.
+    <div className="flex flex-col gap-2">
       <label htmlFor={fieldId} className="text-sm font-medium text-ink">
         {label}
       </label>
@@ -29,7 +31,7 @@ export function Field({ label, hint, error, id, ...props }: FieldProps) {
         id={fieldId}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : hint ? hintId : undefined}
-        className="h-12 rounded-md border border-divider bg-card px-3.5 text-base text-ink placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus-visible:ring-offset-cream"
+        className="h-12 rounded-md border border-divider bg-card px-4 text-base text-ink placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus-visible:ring-offset-cream"
         {...props}
       />
       {error ? (

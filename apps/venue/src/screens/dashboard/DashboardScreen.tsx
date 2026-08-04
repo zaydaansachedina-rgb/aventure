@@ -128,12 +128,12 @@ export function DashboardScreen() {
       </section>
 
       {/* This week + Today */}
-      <section className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.62fr)_minmax(280px,1fr)]">
+      <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.62fr)_minmax(280px,1fr)]">
         <Card className="p-0">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-divider px-5 pt-[18px] pb-[14px]">
             <div>
               <h2 className="font-display text-lg font-semibold text-ink">This week</h2>
-              <p className="mt-0.5 text-xs text-muted">{formatWeekRange(week.days)}</p>
+              <p className="mt-1 text-xs text-muted">{formatWeekRange(week.days)}</p>
             </div>
             <div className="flex items-center gap-4 text-xs text-muted">
               <span className="inline-flex items-center gap-1.5">
@@ -158,7 +158,7 @@ export function DashboardScreen() {
         <Card className="p-0">
           <div className="border-b border-divider px-5 pt-[18px] pb-[14px]">
             <h2 className="font-display text-lg font-semibold text-ink">Today</h2>
-            <p className="mt-0.5 text-xs text-muted">{formatDayLong(today)}</p>
+            <p className="mt-1 text-xs text-muted">{formatDayLong(today)}</p>
           </div>
 
           {todayCount > 0 ? (

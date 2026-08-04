@@ -65,7 +65,7 @@ export function AvailabilityStep({
       </div>
 
       {draft.bookingMode ? (
-        <div className="flex flex-col gap-5 border-t border-divider pt-5">
+        <div className="flex flex-col gap-6 border-t border-divider pt-6">
           {/* Days and hours apply to both modes: availability_hours is the
               baseline the matcher books against, and fixed slots sit inside it.
               A day left off simply has no row, which is how "closed" is stored. */}
@@ -135,7 +135,7 @@ export function AvailabilityStep({
       ) : null}
 
       {draft.bookingMode === "slots" ? (
-        <div className="flex flex-col gap-5 border-t border-divider pt-5">
+        <div className="flex flex-col gap-6 border-t border-divider pt-6">
           <div className="flex flex-col gap-3">
             <span className="text-sm font-medium text-ink">Start times</span>
             {draft.slotStartTimes.map((time, i) => (
