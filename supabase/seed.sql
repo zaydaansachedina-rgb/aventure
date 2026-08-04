@@ -111,15 +111,22 @@ values
 -- ---------------------------------------------------------------------------
 -- Offerings (money in integer cents)
 -- ---------------------------------------------------------------------------
+-- Both pricing modes are seeded on purpose. The escape rooms charge for the room
+-- (per_group); the gym charges per head (per_person). A seed that used only one
+-- mode would let a display bug in the other ship unnoticed, since the dashboard
+-- and settings screens branch on it.
+--
+-- The gym's 1200 x 10 comes to the same 12000 the group price used to be, so the
+-- seeded booking amounts downstream still tell a coherent story.
 insert into public.offerings
-  (id, venue_id, name, group_price_cents, capacity, duration_minutes, sort_order)
+  (id, venue_id, name, price_cents, pricing_mode, capacity, duration_minutes, sort_order)
 values
   ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1',
-   'The Lost Vault', 9000, 6, 60, 0),
+   'The Lost Vault', 9000, 'per_group', 6, 60, 0),
   ('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000c1',
-   'Prison Break',   8000, 8, 60, 1),
+   'Prison Break',   8000, 'per_group', 8, 60, 1),
   ('00000000-0000-0000-0000-0000000000d3', '00000000-0000-0000-0000-0000000000c2',
-   'Group Climb Session', 12000, 10, 120, 0);
+   'Group Climb Session', 1200, 'per_person', 10, 120, 0);
 
 -- ---------------------------------------------------------------------------
 -- Availability — Layer 1 (weekly hours). 0 = Monday ... 6 = Sunday.

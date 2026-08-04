@@ -146,7 +146,7 @@ check("max_groups_per_day persisted (no longer dropped on the floor)", venue[0]?
 check("timezone is Toronto, not the NY default", venue[0]?.timezone === "America/Toronto");
 
 const { rows: offering } = await db.query(
-  `select name, group_price_cents, capacity, duration_minutes
+  `select name, price_cents, capacity, duration_minutes
      from public.offerings where venue_id = $1`,
   [venueId],
 );

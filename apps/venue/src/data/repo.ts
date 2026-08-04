@@ -21,6 +21,7 @@ import type {
   BookingStatus,
   NoteType,
   PayoutStatus,
+  PricingMode,
   StripeAccountStatus,
   VenueType,
 } from "@aventure/shared";
@@ -115,7 +116,8 @@ export interface AvailabilityRange {
 export interface OfferingView {
   id: string;
   name: string;
-  groupPriceCents: number;
+  priceCents: number;
+  pricingMode: PricingMode;
   capacity: number;
   durationMinutes: number;
   isActive: boolean;
@@ -389,7 +391,7 @@ export async function getAvailability(): Promise<AvailabilityRange[]> {
 export async function getOfferings(): Promise<OfferingView[]> {
   const { data, error } = await supabase
     .from("offerings")
-    .select("id, name, group_price_cents, capacity, duration_minutes, is_active")
+    .select("id, name, price_cents, pricing_mode, capacity, duration_minutes, is_active")
     .eq("is_active", true)
     .order("sort_order", { ascending: true });
 
@@ -397,7 +399,8 @@ export async function getOfferings(): Promise<OfferingView[]> {
   return (data ?? []).map((o) => ({
     id: o.id,
     name: o.name,
-    groupPriceCents: o.group_price_cents,
+    priceCents: o.price_cents,
+    pricingMode: o.pricing_mode as PricingMode,
     capacity: o.capacity,
     durationMinutes: o.duration_minutes,
     isActive: o.is_active,

@@ -201,12 +201,19 @@ export interface VenueInvite {
 // Offerings (supabase/migrations/20260626120200_offerings.sql)
 // ============================================================================
 
+// How to read priceCents. An escape room charges for the room whatever the party
+// size; a bouldering gym charges per head. Storing only one reading forced the
+// onboarding form to disambiguate in copy, which does not survive contact with a
+// venue that prices the other way.
+export type PricingMode = "per_person" | "per_group";
+
 // One experience a venue runs. V2 captures name + price + capacity + duration.
 export interface Offering {
   id: ID;
   venueId: ID;
   name: string; // "The Lost Vault"
-  groupPriceCents: number;
+  priceCents: number; // per head or per group, per pricingMode
+  pricingMode: PricingMode;
   capacity: number;
   durationMinutes: number; // drives V5 slot length and bookings.endsAt
   isActive: boolean; // soft delete: bookings keep history

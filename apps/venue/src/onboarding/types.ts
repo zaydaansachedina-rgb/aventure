@@ -7,9 +7,9 @@
 // public.venue_type enum (20260626120000_enums.sql), so picking either of them
 // failed the insert with 22P02, and "bouldering_gym" -- which the enum does
 // have, and the seed uses -- was unreachable from the wizard.
-import type { VenueType } from "@aventure/shared";
+import type { PricingMode, VenueType } from "@aventure/shared";
 
-export type { VenueType };
+export type { PricingMode, VenueType };
 
 // The label a venue owner recognises is not always the enum member. Options
 // that carry `otherLabel` resolve to 'other' plus a prefilled venue_type_other,
@@ -69,7 +69,12 @@ export interface OnboardingDraft {
 
   // Step 3 - offering + price (V3)
   offeringName: string;
-  groupPrice: string; // kept as string in the form, validated as currency
+  // What `price` means. Asked before the amount, because the answer changes what
+  // number the owner should type. Defaults to per_person: most venue types in the
+  // founding cohort charge per head, and an escape room owner switching to
+  // per_group is a deliberate click rather than a silent mismatch.
+  pricingMode: PricingMode;
+  price: string; // kept as string in the form, validated as currency
   capacity: string; // integer as string in the form
   durationMinutes: string; // offerings.duration_minutes is NOT NULL
 
@@ -113,7 +118,8 @@ export const EMPTY_DRAFT: OnboardingDraft = {
   doorbellPhone: "",
   doorbellVerified: false,
   offeringName: "",
-  groupPrice: "",
+  pricingMode: "per_person",
+  price: "",
   capacity: "",
   durationMinutes: "",
   bookingMode: "",

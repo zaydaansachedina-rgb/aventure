@@ -61,10 +61,15 @@ export function validateStep(step: StepKey, d: OnboardingDraft): Errors {
 
   if (step === "offering") {
     if (!d.offeringName.trim()) e.offeringName = "Name one experience to start.";
-    if (!d.groupPrice.trim()) {
-      e.groupPrice = "Add the price for a whole group.";
-    } else if (!isPositiveMoney(d.groupPrice)) {
-      e.groupPrice = "Enter a price like 200 or 199.50.";
+    if (!d.price.trim()) {
+      // The prompt has to name the mode. "Add a price" leaves an owner who
+      // charges per head guessing whether the box wants 25 or 150.
+      e.price =
+        d.pricingMode === "per_person"
+          ? "Add the price for one person."
+          : "Add the price for a whole group.";
+    } else if (!isPositiveMoney(d.price)) {
+      e.price = "Enter a price like 200 or 199.50.";
     }
     if (!d.capacity.trim()) {
       e.capacity = "How many people fit in one booking?";

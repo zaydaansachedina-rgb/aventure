@@ -8,7 +8,8 @@ import { Link, useLocation } from "react-router-dom";
 import { Button, cn } from "@aventure/shared/design";
 import { useAsync } from "../../lib/useAsync.js";
 import { getVenue, getOfferings, getAvailability } from "../../data/repo.js";
-import { formatMoney } from "../../lib/format.js";
+import { formatMoney, formatOfferingPrice, groupTotalCents } from "../../lib/format.js";
+import type { PricingMode } from "@aventure/shared";
 import { Card } from "../../components/ui.js";
 import { Field } from "../../onboarding/components/Field.js";
 
@@ -86,7 +87,7 @@ export function SettingsScreen() {
   }, [location.hash]);
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-5">
+    <div className="mx-auto flex max-w-2xl flex-col gap-6">
       <header>
         <h1 className="font-display text-3xl font-semibold text-ink">Settings</h1>
         <p className="mt-1 text-muted-dark">
@@ -259,20 +260,24 @@ function VenueBasicsSection({
 interface OfferingDraft {
   id: string;
   name: string;
-  groupPriceCents: number;
+  priceCents: number;
+  pricingMode: PricingMode;
   capacity: number;
 }
 
 function OfferingsSection({
   offerings,
 }: {
-  offerings: { id: string; name: string; groupPriceCents: number; capacity: number }[] | null;
+  offerings:
+    | { id: string; name: string; priceCents: number; pricingMode: PricingMode; capacity: number }[]
+    | null;
 }) {
   const loaded: OfferingDraft[] | null = offerings
     ? offerings.map((o) => ({
         id: o.id,
         name: o.name,
-        groupPriceCents: o.groupPriceCents,
+        priceCents: o.priceCents,
+        pricingMode: o.pricingMode,
         capacity: o.capacity,
       }))
     : null;
@@ -286,7 +291,7 @@ function OfferingsSection({
   return (
     <SectionCard
       title="Offerings and prices"
-      description="The experiences you run, what a group pays, and how many fit."
+      description="The experiences you run, what they cost, and how many fit."
       dirty={dirty}
       justSaved={justSaved}
       onSave={save}
@@ -298,14 +303,21 @@ function OfferingsSection({
               <p className="font-medium text-ink">{o.name}</p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field
-                  label="Group price (dollars)"
+                  // The label carries the mode, so the number in the box is never
+                  // ambiguous. Without it an owner editing "$25" cannot tell
+                  // whether they are looking at a head rate or a room rate.
+                  label={
+                    o.pricingMode === "per_person"
+                      ? "Price per person (dollars)"
+                      : "Price for the whole group (dollars)"
+                  }
                   type="number"
                   min={0}
                   inputMode="numeric"
-                  value={String(o.groupPriceCents / 100)}
+                  value={String(o.priceCents / 100)}
                   onChange={(e) =>
                     patch(o.id, {
-                      groupPriceCents: Math.round((parseFloat(e.target.value) || 0) * 100),
+                      priceCents: Math.round((parseFloat(e.target.value) || 0) * 100),
                     })
                   }
                 />
@@ -321,7 +333,10 @@ function OfferingsSection({
                 />
               </div>
               <p className="text-xs text-muted-dark">
-                {formatMoney(o.groupPriceCents)} for up to {o.capacity} guests.
+                {formatOfferingPrice(o.priceCents, o.pricingMode, o.capacity)}
+                {o.pricingMode === "per_person"
+                  ? `, so ${formatMoney(groupTotalCents(o.priceCents, o.pricingMode, o.capacity))} for a full group.`
+                  : "."}
               </p>
             </div>
           ))}

@@ -152,7 +152,7 @@ await db.query(
 );
 
 await db.query(
-  `insert into public.offerings (id, venue_id, name, group_price_cents, capacity, duration_minutes)
+  `insert into public.offerings (id, venue_id, name, price_cents, capacity, duration_minutes)
    values ($1,$2,'Room One', 9000, 6, 60)`,
   [OFFERING_A, VENUE_A],
 );

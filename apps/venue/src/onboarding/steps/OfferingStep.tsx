@@ -1,5 +1,6 @@
 import { StepShell } from "../components/StepShell.js";
 import { Field } from "../components/Field.js";
+import { ChoiceCard } from "../components/ChoiceCard.js";
 import { isPositiveInt, isPositiveMoney } from "../validation.js";
 import type { OnboardingDraft } from "../types.js";
 import type { Errors } from "../validation.js";
@@ -19,10 +20,18 @@ export function OfferingStep({
   onNext,
   onBack,
 }: OfferingStepProps) {
-  // Live example so "group price" is unambiguous: it is the whole-group total,
-  // not per person, shown against the capacity the owner just entered.
+  const perPerson = draft.pricingMode === "per_person";
+
+  // The live example is the only place the owner sees both numbers multiplied
+  // out. It caught the ambiguity that used to live in the price field's hint,
+  // and it does more work now that the same box can mean two different things.
   const showExample =
-    isPositiveMoney(draft.groupPrice) && isPositiveInt(draft.capacity);
+    isPositiveMoney(draft.price) && isPositiveInt(draft.capacity);
+  const groupTotal = showExample
+    ? (Number(draft.price) * (perPerson ? Number(draft.capacity) : 1)).toLocaleString("en-US", {
+        maximumFractionDigits: 2,
+      })
+    : null;
 
   return (
     <StepShell
@@ -54,17 +63,43 @@ export function OfferingStep({
         onChange={(e) => update({ durationMinutes: e.target.value })}
         error={errors.durationMinutes}
       />
+
+      {/* Asked before the amount on purpose: the answer changes which number
+          belongs in the box below. A gym owner and an escape room owner both
+          typing "150" mean completely different things. */}
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-medium text-ink">How do you charge?</legend>
+        <ChoiceCard
+          title="Per person"
+          description="Each guest pays the same amount. Common for gyms, climbing, and axe throwing."
+          selected={perPerson}
+          onSelect={() => update({ pricingMode: "per_person" })}
+        />
+        <ChoiceCard
+          title="One price for the group"
+          description="The booking costs the same whether four or eight people turn up. Common for escape rooms."
+          selected={!perPerson}
+          onSelect={() => update({ pricingMode: "per_group" })}
+        />
+      </fieldset>
+
       <Field
-        label="Group price"
-        hint="What a whole group pays for this, not per person."
+        label={perPerson ? "Price per person" : "Price for the whole group"}
+        hint={
+          perPerson
+            ? "What one guest pays. We multiply by the group size."
+            : "What the whole booking costs, however many people come."
+        }
         inputMode="decimal"
-        value={draft.groupPrice}
-        onChange={(e) => update({ groupPrice: e.target.value })}
-        error={errors.groupPrice}
+        value={draft.price}
+        onChange={(e) => update({ price: e.target.value })}
+        error={errors.price}
       />
       {showExample ? (
-        <p className="rounded-md bg-cream px-3 py-2 text-sm text-muted-dark">
-          For example, ${draft.groupPrice} for a group of up to {draft.capacity}.
+        <p className="rounded-md bg-cream px-4 py-3 text-sm text-muted-dark">
+          {perPerson
+            ? `For example, $${draft.price} each, so $${groupTotal} for a full group of ${draft.capacity}.`
+            : `For example, $${draft.price} for a group of up to ${draft.capacity}.`}
         </p>
       ) : null}
     </StepShell>
