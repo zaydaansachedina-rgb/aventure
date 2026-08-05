@@ -83,19 +83,6 @@ approved plan) shows venues sitting on the dashboard waiting.
 **Priority:** P3
 **Depends on:** Doorbell latency data.
 
-### Availability editing wired to `availability_hours`
-
-**What:** Let a venue edit weekly hours and block dates from the calendar/settings screens.
-
-**Why:** Outside the blast radius of the Supabase wiring work. Note `AvailabilityRange`
-must gain an `id` first — `availability_hours` allows multiple rows per day (split shifts)
-and both `WeekGrid.tsx:117` and `SettingsScreen.tsx:359` currently `.find()` and silently
-drop every row after the first.
-
-**Effort:** M
-**Priority:** P3
-**Depends on:** `AvailabilityRange.id` (Step 5 of the approved plan).
-
 ### Multi-staff venue logins
 
 **What:** More than one account per venue.
@@ -225,6 +212,18 @@ need a join through the crew's own request rather than a blanket published filte
 **Depends on:** A decision about whether venue pricing is public.
 
 ## Completed
+
+### Availability editing wired to `availability_hours` — done 2026-08-13
+
+**What it was:** Weekly hours and blocked dates were React state on the calendar
+screen with small print admitting nothing saved, while settings persisted the day
+toggles for the same week.
+
+**What shipped:** `AvailabilityRange` gained its `id`, `DayHours` carries it, and
+hours now write by row id rather than by (venue, day), so a venue with split
+shifts is not flattened. Blocked dates read and write `availability_overrides`.
+The pause toggle writes too. Covered by 8 new PGlite assertions including the
+cross-venue cases.
 
 ### Venue app made usable by a stranger — 2026-08-13
 
