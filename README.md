@@ -39,7 +39,9 @@ Requires [Bun](https://bun.sh) (≥ 1.3).
 ```bash
 bun install          # install all workspace dependencies
 
+cp apps/venue/.env.example apps/venue/.env.local    # then fill in the two values
 bun run dev:venue    # run the venue app  (http://localhost:5174)
+
 bun run dev:api      # run the api        (http://localhost:3001)
 
 bun run typecheck    # typecheck every workspace
@@ -47,14 +49,29 @@ bun run test:db      # run the migration test suite (PGlite, no credentials need
 bun run build        # build every workspace
 ```
 
+**Do the `cp` before `dev:venue`.** Without it the app boots to an error screen,
+because Vite reads env at startup and there is nothing to read. The two values come
+from the Supabase dashboard under Project Settings, and both are safe in a browser
+bundle: row-level security is the boundary, not key secrecy. Vite inlines them at
+build time, so editing `.env.local` means restarting the dev server.
+
+`bun run test:db` needs no credentials at all. It runs every migration against an
+in-process Postgres, so it is the one command that works on a fresh clone before
+any setup, and the fastest way to prove the checkout is sound.
+
 The consumer app is separate tooling:
 
 ```bash
 cd apps/mobile
-npm install
-npm run start        # Expo dev server
+npm install                          # root `bun install` does not cover this
+cp .env.example .env                 # then fill in the two EXPO_PUBLIC_ values
+npm run start                        # Expo dev server
 npm run typecheck
 ```
+
+Only the two `EXPO_PUBLIC_` values are needed to run the app. Everything below the
+line in `apps/mobile/.env.example` is optional admin credentials for applying
+migrations, and you do not need them, or a service role key, to develop.
 
 ## Deploying
 
@@ -62,9 +79,14 @@ The venue app deploys to Vercel from [`apps/venue/vercel.json`](./apps/venue/ver
 See [`docs/deploy.md`](./docs/deploy.md) for project settings, the two build-time env
 vars, rollback, and the post-deploy checklist.
 
-Read the checklist before shipping: the SMS doorbell link (`/requests/:id?t=...`) is a
+Read the checklist before shipping: the doorbell link (`/requests/:id?t=...`) is a
 cold deep link, so a host without an SPA fallback rewrite 404s it and venues cannot
 answer bookings.
+
+The doorbell is delivered by **email**, not SMS. Buying a phone number needs
+government ID verification this project does not have, so delivery goes through
+Resend. Some older docs and a `venues.doorbell_phone` column still say SMS; nothing
+sends to that column.
 
 ## Workspaces
 
