@@ -1,8 +1,32 @@
 # Aventure venue app — Supabase schema
 
+> ## NEVER run `supabase db reset` against the live project
+>
+> It drops every table and replays the migrations from scratch. Against
+> production that is total data loss: every venue, booking, payout and account.
+> There is no undo beyond a point-in-time restore.
+>
+> **The migration ledger does not match the files, and the CLI will tell you 36
+> migrations are pending. They are not.** `supabase_migrations.schema_migrations`
+> records 21 rows whose `version` values match no filename, while 35 of the 36
+> files are genuinely applied and live. The mismatch is a bookkeeping defect
+> (`scripts/deploy-migration.mjs` never wrote ledger rows), not a schema defect.
+>
+> The failure mode this warning exists to prevent: you see "36 pending", assume
+> the database is behind, and reach for `db reset` to force it into line. That
+> command believes the ledger and destroys the database that is actually correct.
+>
+> Tracked as **M92** in `apps/mobile/TODOS.md`. Until it is reconciled with
+> `supabase migration repair`, treat `supabase migration up` and `supabase db
+> push` against production as blocked too: the first non-idempotent file aborts
+> and nothing after it runs.
+
 Migrations live in `supabase/migrations/`, derived from the venue screens (V0–V10)
-and `docs/venue-workflow.md`. Apply in filename order (`supabase db reset` or
-`supabase migration up`).
+and `docs/venue-workflow.md`. They apply in filename order.
+
+For a local or branch database, `supabase db reset` is the right tool and replays
+everything cleanly. For the live project, apply one file at a time with
+`scripts/deploy-migration.mjs`.
 
 **Naming a new one: check the last file, do not trust the date.** Filename order
 is the only thing that governs when a migration runs, and the existing prefixes
