@@ -54,20 +54,22 @@
 
 Full findings: `~/.gstack/projects/zaydaansachedina-rgb-aventure/kimi-build-auth-venue-supabase-plan-20260731-204831.md`
 
-### Currency column + America/Toronto default
+### Currency column
 
-**What:** `venues.timezone` defaults to `America/New_York`, `apps/venue/src/lib/format.ts:4`
-hardcodes it, and the seed story is Brooklyn. The company launches in the GTA. Separately,
-**no currency column exists anywhere** — `amount_cents`, `payout_amount_cents`, and
-`group_price_cents` are bare integers and `formatMoney` hardcodes `en-US` / `$`.
+**What:** **No currency column exists anywhere.** `amount_cents`,
+`payout_amount_cents` and `price_cents` are bare integers, and `formatMoney`
+hardcodes `en-US` / `$`. A CAD amount and a USD amount are the same integer with
+nothing recording which one it is.
 
-**Why:** Toronto and New York share DST rules, so the offsets coincide and this produces no
-visible bug. That is exactly why it will survive until the first CAD payout reconciliation.
-Stripe Connect in Canada settles CAD (`docs/product-spec.md` §7).
+**Why:** Invisible until the first CAD payout reconciliation. Stripe Connect in
+Canada settles CAD (`docs/product-spec.md` §7). `venues.currency` was added by the
+pricing-components migration (2026-08-05) but nothing reads it yet.
 
-**Effort:** S (timezone) / M (currency, touches money columns)
+**Effort:** M (touches money columns)
 **Priority:** P2 — must land before the first real payout.
 **Depends on:** None.
+
+*(The timezone half of this item shipped 2026-08-12; see Completed.)*
 
 ### Realtime subscription for the live doorbell
 
@@ -80,19 +82,6 @@ approved plan) shows venues sitting on the dashboard waiting.
 **Effort:** M
 **Priority:** P3
 **Depends on:** Doorbell latency data.
-
-### Availability editing wired to `availability_hours`
-
-**What:** Let a venue edit weekly hours and block dates from the calendar/settings screens.
-
-**Why:** Outside the blast radius of the Supabase wiring work. Note `AvailabilityRange`
-must gain an `id` first — `availability_hours` allows multiple rows per day (split shifts)
-and both `WeekGrid.tsx:117` and `SettingsScreen.tsx:359` currently `.find()` and silently
-drop every row after the first.
-
-**Effort:** M
-**Priority:** P3
-**Depends on:** `AvailabilityRange.id` (Step 5 of the approved plan).
 
 ### Multi-staff venue logins
 
@@ -111,81 +100,47 @@ dashboard stays owner-only. Phase 3 per `docs/product-spec.md` §13.
 
 Full plan: `~/.gstack/projects/zaydaansachedina-rgb-aventure/main-venue-doorbell-spacing-pricing-plan.md`
 
-### Doorbell end to end
+### Doorbell: SMS delivery
 
-**What:** Make the SMS doorbell actually reachable. The DB layer is done
-(`20260731020000_doorbell_token.sql`: `mint_doorbell_token`, `get_booking_by_token`,
-`respond_to_booking`) and `BookingRequestScreen` is live at the public route
-`/requests/:id`. Nothing reaches it, because nothing creates bookings.
+**What:** Everything except SMS has shipped. The matcher (`match_crew_request`,
+`ping_next_venue`, `expire_due_pings`), the `bookings.crew_request_id` link with
+ladder resolution when a venue accepts, the `dispatch-pings` Supabase Edge Function,
+and a pg_cron schedule running it every minute are all live and verified working in
+production, with delivery by email through Resend.
 
-Needs, in order: a real backend service (`api/src/index.ts` is 34 lines of
-`node:http` with an in-memory array and no Supabase client, plus a deploy target);
-a Twilio account and credentials; a matcher that writes `booking_offers`; a
-`bookings.crew_request_id` column so sibling offers can be cancelled when one venue
-accepts; and the crew app creating `crew_requests` against real venues.
+What remains is SMS specifically. Buying a phone number requires government ID
+verification, which this project is not doing. Every SMS provider runs the same check
+because the carriers require it, so there is no provider swap that gets around it.
 
-**Why:** This is the actual product gap. The venue dashboard has nothing to display
-and the doorbell has nothing to ring, regardless of how either is styled or priced.
+**Why:** Email reaches an owner at a desk. The doorbell is meant to reach a front-desk
+phone within minutes, and `docs/product-spec.md` §6 names SMS as the doorbell. Until
+that path exists, response latency depends on someone watching an inbox.
 
-**Context:** Split out of the spacing/pricing work at the 2026-08-04 premise gate.
-The three items shared no files and differed by roughly 10x in size; bundling meant
-two hours of work waiting on several days of it.
+**Context:** Split out of the spacing/pricing work at the 2026-08-04 premise gate. The
+rest of that split has since shipped; SMS is what is left of it. The blocker is
+identity verification, not engineering, so this will not move on effort alone.
 
-**Effort:** L
+**Effort:** M
 **Priority:** P1
-**Depends on:** A Twilio account, and a decision on where the backend runs.
+**Depends on:** A decision on ID verification, or a delivery channel that does not
+require it.
 
-### DESIGN-SYSTEM.md §4 is a phone spec
+### Reorder price items
 
-**What:** §4 gives card padding as 18px (16-20 range) and element gap as 12px. §5,
-immediately after, defines the device as 390x844. Two products read that one table:
-`apps/mobile` correctly, and `apps/venue` (a desktop dashboard) incorrectly.
+**What:** `offering_price_items.sort_order` is written on create (append to end)
+and respected on read, but a venue cannot change it. To reorder, they delete and
+re-add.
 
-**Why:** Following it is what made the venue dashboard feel cramped. The venue app
-now uses 24/32px card padding, so the doc and the code disagree until this is fixed.
-Add a desktop column rather than leaving one table with two readings.
+**Why:** Small, and only cosmetic while offerings carry two or three items. It
+starts mattering when a venue has a day pass, shoe rental, harness rental and a
+weekend surcharge, and wants the thing most people buy at the top.
+
+**Context:** Split out of the offering price editor, which shipped 2026-08-12
+without it (see Completed).
 
 **Effort:** S
 **Priority:** P3
 **Depends on:** None.
-
-### Settings "Save" does not save
-
-**What:** `useEditable.save()` in `apps/venue/src/screens/settings/SettingsScreen.tsx`
-sets a local baseline and flashes "Saved" for 2.2 seconds. It writes nothing to
-Supabase. Every section on V10 uses it: venue profile, doorbell number, availability,
-and (until 2026-08-05) offering prices.
-
-**Why:** This is worse than a missing feature. An owner changes their doorbell phone
-number, sees a confirmation, and drives home believing bookings will reach them. It
-is the one screen where silent failure is indistinguishable from success.
-
-**Context:** Found 2026-08-05 while wiring pricing components. The offerings section
-was made read-only rather than left lying; the other sections still lie. Fixing it
-needs write paths in `repo.ts` plus optimistic-update and error handling per section.
-
-**Effort:** M
-**Priority:** P1
-**Depends on:** None.
-
-### Offering price editor (line items)
-
-**What:** Let a venue add, edit, reorder and deactivate `offering_price_items` from
-settings: name, amount, basis (per person / per group / flat), required flag,
-condition note.
-
-**Why:** Pricing components shipped 2026-08-05 with owner-write RLS and grants
-already in place, but no UI. A venue can only get pricing in via onboarding (one
-required item) or via Ryan doing it by hand. The second item a gym wants to add
-(shoe rental) has nowhere to go.
-
-**Context:** The settings section renders items read-only today. Blocked behind the
-save-does-not-save item above; building an editor on a fake save would ship the same
-lie with more surface.
-
-**Effort:** M
-**Priority:** P2
-**Depends on:** "Settings Save does not save".
 
 ### Budget filter needs a budget to filter on
 
@@ -201,6 +156,252 @@ each. Filtering on a static price is wrong in both directions.
 
 **Effort:** M
 **Priority:** P2
-**Depends on:** The matcher (see "Doorbell end to end").
+**Depends on:** The matcher (see "Doorbell: SMS delivery").
+
+### Dashboard week grid has no empty state
+
+**What:** The "This week" card renders roughly 800px of empty grid for a venue with no
+bookings. The "Today" card directly beside it has a warm, well-written empty state for
+the same condition.
+
+**Why:** A new venue's first view of their own dashboard is a large blank table. This
+is not a missing idea, it is an inconsistency: the copy that handles this well already
+exists one card over.
+
+**Context:** Every venue passes through this state, and it is the only state they see
+until their first booking arrives, so it is a bigger share of the dashboard's real use
+than its size suggests.
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** None.
+
+### Onboarding accepts a nonsense daily capacity
+
+**What:** `venues.max_groups_per_day` carries only a `>= 1` CHECK, so a venue can enter
+123 during onboarding and nothing objects. The dashboard KPI then reads "0 of 123".
+
+**Why:** The KPI is meant to tell an owner how full their day is. Against a number
+nobody could ever hit, it reads as noise, and the owner learns to ignore the one number
+the dashboard leads with.
+
+**Context:** Live data already contains this, so a fix needs to handle existing rows,
+not just new ones. Needs a sane upper bound on the column plus a clearer field label,
+since 123 is more likely a misread of the question than a typo.
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** None.
+
+### Crew-read RLS is broader than a single crew needs
+
+**What:** `offerings_crew_read` and `offering_price_items_crew_read` grant SELECT to any
+authenticated user for every published venue.
+
+**Why:** That is intended, so a crew can see pricing. It also means a competing venue
+owner can bulk-read every other venue's prices in one API call. Prices are shown to
+crews anyway so they are not secret, but scoping reads to the venues actually being
+offered to that crew would be tighter.
+
+**Context:** This is a business call, not a bug. Nothing here is broken unless the
+answer to "is venue pricing public?" turns out to be no, in which case the policies
+need a join through the crew's own request rather than a blanket published filter.
+
+**Effort:** M
+**Priority:** P3
+**Depends on:** A decision about whether venue pricing is public.
+
+### RLS policies re-evaluate auth.uid() per row
+
+**What:** `venues_select`, `venues_insert`, `venues_update` and policies on
+`crew_members`, `profiles`, `personality_profiles`, `personality_answers` call
+`auth.uid()` per row instead of `(select auth.uid())`.
+
+**Why:** Irrelevant at five venues, real at scale. Flagged by the Supabase
+performance advisor (`auth_rls_initplan`).
+
+**Context:** Found by /qa 2026-08-05. This touches the core security boundary,
+so it needs PGlite coverage proving the policies still deny cross-venue access
+in the same change. Not a quick edit.
+
+**Effort:** M
+**Priority:** P3
+**Depends on:** None.
+
+### Do NOT revoke anon EXECUTE on owns_venue
+
+**What:** The Supabase security advisor flags `public.owns_venue` and
+`public.is_crew_member` as SECURITY DEFINER functions callable by `anon`. The
+obvious fix is to revoke EXECUTE, matching what 20260809000000 did for the
+publication helpers.
+
+**Why this is recorded as a non-fix:** Both functions are called from inside RLS
+policies (`availability_hours_all` among others). RLS is evaluated as the
+querying role, so revoking EXECUTE from anon converts today's clean empty result
+into a `42501` error for any anon query touching those tables, including paths
+the public doorbell depends on. Both already pin `search_path=public` and both
+return false for anon, so the finding has no impact to trade away.
+
+**Context:** Found and deliberately declined by /qa 2026-08-05. Written down so
+the next person reading the advisor does not "fix" it and break the doorbell.
+
+**Effort:** n/a
+**Priority:** n/a — do not action without a doorbell regression test.
+**Depends on:** A test proving the public doorbell survives it.
 
 ## Completed
+
+### Doorbell read window closed — fixed 2026-08-05
+
+**What it was:** `get_booking_by_token` filtered on booking id and token hash
+only. It returned `status` and `request_expires_at` to the client but never
+filtered on either, while `respond_to_booking` in the same migration checked
+both. A doorbell link kept rendering a crew's accessibility and dietary notes
+indefinitely from whatever inbox it landed in.
+
+**What shipped:** two windows. The notes jsonb empties at the end of the
+session; the whole row stops resolving 30 days after `starts_at`.
+
+**The anchor matters.** The first proposed fix bounded on `request_expires_at`.
+That is the response deadline, minutes long, so a booking accepted today for a
+session weeks out already has one in the past and the link would have gone dark
+*before* the session. There is now a test for exactly that case.
+
+Six new PGlite assertions in `venue-doorbell.test.mjs` (41 total).
+
+### Login error styles unified — fixed 2026-08-05
+
+**What it was:** empty email rendered the app's styled message; a malformed one
+rendered the browser's native tooltip, positioned over the submit button and
+gone on blur. Two unrelated-looking errors for one field on the first screen a
+venue sees.
+
+**What shipped:** `noValidate` on the form, and an `isEmail` check in `sendCode`
+so both render in the same slot. Reuses `lib/email.ts`, which matches the
+database constraint, so the form and the schema cannot disagree.
+
+### Availability editing wired to `availability_hours` — done 2026-08-13
+
+**What it was:** Weekly hours and blocked dates were React state on the calendar
+screen with small print admitting nothing saved, while settings persisted the day
+toggles for the same week.
+
+**What shipped:** `AvailabilityRange` gained its `id`, `DayHours` carries it, and
+hours now write by row id rather than by (venue, day), so a venue with split
+shifts is not flattened. Blocked dates read and write `availability_overrides`.
+The pause toggle writes too. Covered by 8 new PGlite assertions including the
+cross-venue cases.
+
+### Venue app made usable by a stranger — 2026-08-13
+
+**The doorbell became an email.** Delivery moved to Resend on 2026-08-08 and the
+database had been mailing venues since, but the app still demanded a phone number
+at onboarding and showed a "Doorbell SMS number" in settings, while
+`doorbell_email` had no UI at all. `doorbell_email` was also missing from the
+authenticated column grant, so the write would have failed even with a field.
+`doorbell_phone` is now nullable and no longer collected; the column stays
+because five live venues have numbers in it.
+
+**The fake verification is gone.** "Send a test text" sent nothing and "Yes, it
+works" confirmed a message that never existed, then wrote a verification settings
+read back as proof. Replaced with a `send-doorbell-test` edge function that sends
+a real message. It takes no destination from the caller (resolved server-side
+from their own venue) so it cannot be used as an open relay, and it is
+rate-limited on a timestamp only written after the provider accepts. It still
+does not claim "verified": provider acceptance is not delivery.
+
+**Offerings can be created.** `create_offering_with_price` does it in one
+transaction, so an offering with no price items (which totals zero and is
+bookable free) cannot exist.
+
+**The calendar saves.** Weekly hours, blocked dates and the pause toggle were all
+local state. All three write now, per control, with failures rolling the control
+back. Blocked dates also load; they were seeded from an empty array.
+
+**Harness fix:** the PGlite grant replay re-ran whole migration files, which
+inverted migration order and re-executed superseded function bodies. It replays
+the grant statements themselves now.
+
+**Still open:** multi-venue per account (`getVenue` uses `.maybeSingle()`, so a
+second venue under one owner breaks the app) and the concierge path for
+onboarding a venue on a partner's behalf. Both were considered and deferred on
+2026-08-13 in favour of making single-venue signup solid first.
+
+### Two screens claimed money had moved — fixed 2026-08-12
+
+**What it was:** `BookingDetailScreen` told the owner "Crew already paid", then on
+completion "The payout has been released and is on its way to your account" under
+a green "Payout released" badge. `DashboardScreen` captioned pending revenue
+"Clears on your next payout" and no-shows "Charged to the crew". None of it is
+true: no Stripe integration, nothing writes to `public.payouts`,
+`venues.payouts_enabled` is false, and every live booking has a null
+`payment_intent_id`.
+
+"Crew already paid" was the same claim removed from the doorbell screen on
+2026-08-04. It survived because that fix was applied to the screen in front of me
+rather than to the claim. Grep for the sentence, not the file.
+
+**What shipped:** Copy that states what a booking is worth instead of what has
+been collected, success green reserved for the arrival (which really happened),
+and a line saying the arrival and completion taps are local-only and reset on
+reload. The founding-venue commission line stayed: `venues.commission_rate` and
+`bookings.commission_cents` both default to 0, so that one is schema-backed.
+
+**Still open:** the mark-arrived / mark-done actions still do not persist.
+
+### Venue timezone threaded through the client — fixed 2026-08-12
+
+**What it was:** `America/New_York` was hardcoded in three places (the `VENUE_TZ`
+fallback, a second private constant inside `WeekGrid`, and an inline `timeZone`
+on the dashboard greeting). `venues.timezone` existed and was load-bearing
+server-side; the client never read it.
+
+**What shipped:** Every formatter call site now passes the venue's own zone, from
+the venue row or from the doorbell token payload. The fallback moved to Toronto
+and is documented as a fallback. The column default moved to Toronto so it stops
+disagreeing with the onboarding RPC.
+
+**Note:** the migration originally backfilled every `America/New_York` row to
+Toronto, on the assumption those rows had inherited the old default. Live has two:
+The Vault and Summit Boulders, the Brooklyn seed fixtures, which are correctly
+New York. The backfill was dropped. Both zones agree on every instant, so it
+would never have been noticed.
+
+### Offering price editor — shipped 2026-08-12
+
+**What it was:** Pricing components landed 2026-08-05 with owner-write RLS and
+grants, but no UI. A venue could only get pricing in through onboarding (one
+required item) or by hand.
+
+**What shipped:** Add, edit and remove line items from settings (name, amount,
+basis, required flag), plus removing a whole offering behind a two-tap confirm.
+Each action saves on its own rather than behind one page-level Save, and removals
+soft-delete via `is_active` so past bookings can still explain what they charged.
+
+**Not included:** reordering. Split into its own P3 item above.
+
+### DESIGN-SYSTEM.md §4 was a phone spec — fixed 2026-08-12
+
+**What it was:** §4 gave one spacing table (card padding 18px, element gap 12px) while
+§5 immediately after defined the device as 390x844. Two products read that single
+table: `apps/mobile` correctly, and `apps/venue`, a desktop dashboard, incorrectly.
+Following it is what made the venue dashboard feel cramped in the first place.
+
+**What shipped:** §4 now carries an intro explaining the split, a shared radius and
+density table, the original mobile values unchanged, and a third table of the desktop
+values `apps/venue` actually uses: card padding 24px rising to 32px at `sm`+, page
+gutter 24/32px, and gaps of 8 / 16 / 24 / 32px. The doc and the code agree again.
+
+
+### Settings "Save" did not save — fixed 2026-08-06
+
+**What it was:** `useEditable.save()` in `apps/venue/src/screens/settings/SettingsScreen.tsx`
+set a local baseline and flashed "Saved" for 2.2 seconds without writing anything to
+Supabase. Every section on V10 used it. An owner could change their doorbell phone
+number, see a confirmation, and drive home believing bookings would reach them.
+
+**What shipped:** Venue basics, the availability day toggles and the bookings pause
+toggle all persist now. The offerings section was made read-only rather than left
+lying, since the editor it needs is still open work (see "Offering price editor").
+
+Found 2026-08-05 while wiring pricing components. Fixed 2026-08-06 in commit `2d7e0dd`.

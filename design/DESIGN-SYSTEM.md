@@ -77,16 +77,41 @@ Line-height ≈ 1.3 throughout.
 
 ## 4. Spacing, radius & shape
 
+Two products read this section. The original spacing table is phone-scoped — it was
+written against the 390 × 844 frame in §5, where every pixel of width is contested.
+`apps/venue` is a desktop dashboard, and applying phone numbers to it is what produced
+cramped surfaces: 18px of card padding reads as generous on a 390px screen and as a
+mistake on a 1440px one. So the two products read different tables. Radii and density
+are shared; spacing is not.
+
+Radius and shape (both products):
+
 | | Value |
 |---|---|
 | Radius — button | 14px |
 | Radius — card | 16px |
 | Radius — input | 12px |
 | Radius — pill | 100px |
+| Density | Comfortable — flat-first, minimal shadows |
+
+Spacing — mobile (`apps/mobile`, 390 × 844):
+
+| | Value |
+|---|---|
 | Gap — element | 12px |
 | Gap — card padding | 18px (16–20 range) |
 | Gap — section | 24px |
-| Density | Comfortable — flat-first, minimal shadows |
+
+Spacing — desktop (`apps/venue`). These are the values the venue app uses now:
+
+| | Value |
+|---|---|
+| Card padding | 24px, rising to 32px at the `sm` breakpoint and above |
+| Page gutter | 24px, 32px at `md` and above |
+| Gap — tight | 8px — within one control, e.g. label to input |
+| Gap — default | 16px — between controls |
+| Gap — section | 24px — between cards and groups |
+| Gap — page | 32px — card padding on desktop, page gutters |
 
 ---
 

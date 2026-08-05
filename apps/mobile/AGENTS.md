@@ -1,3 +1,26 @@
 # Expo HAS CHANGED
 
 Read the exact versioned docs at https://docs.expo.dev/versions/v56.0.0/ before writing any code.
+
+# Migration filenames: check the last one, do not trust the date
+
+Migrations in `supabase/migrations/` apply in filename order, so the only rule
+that actually matters is that a new file sorts **after** every migration already
+applied. The `YYYYMMDDHHMMSS` prefix is meant to be the authoring date, and
+following that convention blindly will currently produce a broken migration.
+
+Existing filenames run ahead of real time. They reach `20260815000000` while the
+real date is well before that, so a migration stamped with today's true date
+sorts *before* work that is already live in the project. It would then either
+never run, or run against a schema that has moved past it.
+
+Before adding one, run `ls supabase/migrations/ | tail -1` and pick a prefix
+greater than what you see. Use the real date only once the calendar has passed
+the highest existing prefix. `20260816000000_offering_must_keep_a_price.sql` was
+named this way on purpose, not by copying the pattern.
+
+Applied migrations are immutable. To change a function that has shipped, add a
+new migration with `create or replace`, the way
+`20260811000000_matcher_hardening.sql` replaces `20260808000000_matcher.sql`.
+Editing the original leaves the live database on the old definition with no
+record that anything diverged.

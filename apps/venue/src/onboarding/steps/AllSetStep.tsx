@@ -30,8 +30,8 @@ export function AllSetStep({
         {name} is all set
       </h1>
       <p className="mx-auto mt-3 max-w-md text-muted-dark">
-        When a crew wants to come, we will text {draft.doorbellPhone || "your number"}.
-        Tap to accept. That is it.
+        When a crew wants to come, we will email{" "}
+        {draft.doorbellEmail || "your doorbell address"}. Tap to accept. That is it.
       </p>
 
       <div className="mx-auto mt-8 max-w-md rounded-md border border-divider bg-cream p-4 text-left">

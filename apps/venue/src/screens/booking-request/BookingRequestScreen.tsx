@@ -182,14 +182,20 @@ function PendingState({
       </p>
 
       {request.requestExpiresAt ? (
-        <Countdown expiresAt={request.requestExpiresAt} />
+        <Countdown expiresAt={request.requestExpiresAt} tz={request.venueTimezone} />
       ) : null}
 
       <dl className="mt-1 flex flex-col">
         <DetailRow label="Experience" value={request.offeringName} />
+        {/* The venue's own clock, from the token payload. This screen opens on a
+            front-desk phone that may be set to anything, and "Friday, 7:00 PM"
+            has to mean 7pm at THIS venue or the wrong booking gets accepted. */}
         <DetailRow
           label="Date and time"
-          value={`${formatDayLong(request.startsAt)}, ${formatTime(request.startsAt)}`}
+          value={`${formatDayLong(request.startsAt, request.venueTimezone)}, ${formatTime(
+            request.startsAt,
+            request.venueTimezone,
+          )}`}
         />
         <DetailRow
           label="Group size"
@@ -242,8 +248,8 @@ function AcceptedState({
         </h2>
         <p className="mx-auto mt-2 max-w-[42ch] text-[15px] text-muted-dark">
           {request.crewLeaderName} and a group of {request.partySize} are confirmed for{" "}
-          {request.offeringName} on {formatDayLong(request.startsAt)} at{" "}
-          {formatTime(request.startsAt)}.
+          {request.offeringName} on {formatDayLong(request.startsAt, request.venueTimezone)} at{" "}
+          {formatTime(request.startsAt, request.venueTimezone)}.
         </p>
 
         {confirmation ? (
@@ -329,7 +335,7 @@ function DeclinedState() {
 
 // ---- Pieces ----------------------------------------------------------------
 
-function Countdown({ expiresAt }: { expiresAt: string }) {
+function Countdown({ expiresAt, tz }: { expiresAt: string; tz: string }) {
   const remaining = useCountdown(expiresAt);
   const done = remaining === "expired";
 
@@ -362,7 +368,8 @@ function Countdown({ expiresAt }: { expiresAt: string }) {
               <span className="tabular-nums">{remaining}</span> left to respond
             </p>
             <p className="mt-1 text-[12.5px] leading-snug text-muted-dark">
-              Respond by {formatDayLong(expiresAt)} at {formatTime(expiresAt)}. If you do not,
+              Respond by {formatDayLong(expiresAt, tz)} at {formatTime(expiresAt, tz)}. If you do
+              not,
               we route this crew to the next venue so they never wait.
             </p>
           </>
@@ -381,18 +388,30 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   );
 }
 
+// States what the booking is WORTH, not that it has been collected.
+//
+// This block used to read "Already paid by the crew. You just accept." over a
+// green tick. Nothing charges anyone: there is no Stripe integration, payment
+// was deferred to first payout at the 2026-06-23 office hours, and every booking
+// in the live database has a null payment_intent_id.
+//
+// So the one screen a venue reads at the moment of commitment was telling them
+// the money was in, about money, in green, next to a checkmark. They accept on
+// that basis, run the session, and find out afterwards. Of everything this
+// product could get wrong with a supply-side partner, a false claim about
+// payment at the point of commitment is the most expensive.
+//
+// Neutral surface, not success green: green plus a tick reads as "settled", and
+// nothing is settled yet.
 function PayBlock({ payoutAmountCents }: { payoutAmountCents: number }) {
   return (
-    <div className="mt-4 flex items-center gap-3 rounded-xl border border-success/20 bg-success/10 px-4 py-3.5">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-success text-card">
-        <CheckIcon className="h-5 w-5" />
-      </span>
+    <div className="mt-4 flex items-center gap-3 rounded-xl border border-divider bg-cream px-4 py-3.5">
       <div>
         <p className="text-[17px] font-bold tabular-nums text-ink">
           {formatMoney(payoutAmountCents)}
         </p>
-        <p className="mt-px text-[12.5px] font-bold text-success">
-          Already paid by the crew. You just accept.
+        <p className="mt-px text-[12.5px] text-muted-dark">
+          Your payout for this booking, before any commission.
         </p>
       </div>
     </div>

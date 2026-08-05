@@ -51,17 +51,37 @@ await db.exec(`
   grant usage on schema auth to anon, authenticated, service_role;
 `);
 
-const files = readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort();
+// pglite:skip marks migrations that need server extensions this in-process
+// Postgres does not ship (pg_cron, pg_net). They carry no schema or behaviour a
+// test could assert; applying them just aborts the run on "extension not
+// available", which is how the whole suite broke once already.
+const files = readdirSync(migrationsDir)
+  .filter((f) => f.endsWith(".sql"))
+  .filter((f) => !readFileSync(join(migrationsDir, f), "utf8").startsWith("-- pglite:skip"))
+  .sort();
 for (const f of files) await db.exec(readFileSync(join(migrationsDir, f), "utf8"));
 console.log(`applied ${files.length} migrations`);
 
 // Supabase's ambient PostgREST grants, then replay the hardening migrations
 // that deliberately narrow them. See venue-rls.test.mjs for why this matters.
 await db.exec(`grant all on all tables in schema public to anon, authenticated;`);
+// Replays the privilege STATEMENTS rather than the files that contain them.
+// See venue-onboarding.test.mjs for why whole-file replay was wrong twice over.
+function privilegeStatements(sql) {
+  return sql
+    .replace(/--[^\n]*/g, "")
+    .split(";")
+    .map((s) => s.trim())
+    .filter(
+      (s) =>
+        /^(grant|revoke)\b/i.test(s) &&
+        /\bon\s+public\.(bookings|venues|stripe_accounts)\b/i.test(s),
+    );
+}
+
 for (const f of files) {
-  const sql = readFileSync(join(migrationsDir, f), "utf8");
-  if (/revoke\s+(update|select)[\s\S]*on\s+public\.(bookings|venues|stripe_accounts)/i.test(sql)) {
-    await db.exec(sql);
+  for (const stmt of privilegeStatements(readFileSync(join(migrationsDir, f), "utf8"))) {
+    await db.exec(`${stmt};`);
   }
 }
 
@@ -285,6 +305,60 @@ check(
   "all pin search_path",
   fns.every((f) => (f.proconfig ?? []).some((c) => c.startsWith("search_path="))),
   JSON.stringify(fns.map((f) => f.proconfig)),
+);
+
+// --- 9. The read window ---------------------------------------------------------
+// get_booking_by_token used to filter on id + token hash and nothing else, so a
+// doorbell link kept rendering a crew's accessibility and dietary notes forever
+// from whatever inbox it landed in. Two windows now close, at different times.
+await asRole(null);
+
+const ended = await newBooking({ hoursOut: -2, status: "confirmed" });      // session finished
+const recent = await newBooking({ hoursOut: -24 * 29, status: "confirmed" }); // 29 days ago
+const ancient = await newBooking({ hoursOut: -24 * 31, status: "confirmed" }); // 31 days ago
+const stale = await newBooking({ hoursOut: -24 * 40 });                      // never answered
+
+await asRole("anon");
+await db.query(`select set_config('app.test_uid', '', false)`);
+
+const readBy = async (b) =>
+  (await db.query(`select * from public.get_booking_by_token($1,$2)`, [b.id, b.token])).rows;
+
+const afterSession = await readBy(ended);
+check("a finished booking still resolves for its confirmation reference", afterSession.length === 1);
+check(
+  "...but its notes are gone once the session has ended",
+  Array.isArray(afterSession[0]?.notes) && afterSession[0].notes.length === 0,
+  JSON.stringify(afterSession[0]?.notes),
+);
+
+check("29 days after the session the row still resolves", (await readBy(recent)).length === 1);
+check("31 days after the session the link goes dark", (await readBy(ancient)).length === 0);
+check(
+  "a pending booking nobody ever answered also goes dark",
+  (await readBy(stale)).length === 0,
+);
+
+// The window must not be keyed on request_expires_at. That is a minutes-long
+// response deadline, so a booking accepted today for a session weeks out has one
+// already in the past; bounding on it would blank the link before the session.
+await asRole(null);
+const future = await newBooking({ hoursOut: 24 * 35, status: "confirmed" });
+await db.query(
+  `update public.bookings set request_expires_at = now() - interval '20 days' where id = $1`,
+  [future.id],
+);
+await asRole("anon");
+await db.query(`select set_config('app.test_uid', '', false)`);
+const far = await readBy(future);
+check(
+  "a far-future booking whose response deadline long passed still reads",
+  far.length === 1,
+  `rows=${far.length}`,
+);
+check(
+  "...and still carries its notes, because the session has not happened",
+  far[0]?.notes?.length === 1,
 );
 
 console.log(`\n${passed} passed, ${failed} failed`);

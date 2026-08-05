@@ -38,7 +38,12 @@ export async function submitOnboarding(draft: OnboardingDraft): Promise<SubmitRe
     p_venue_type: venueType,
     p_venue_type_other: venueTypeOther,
     p_contact_name: draft.contactName.trim(),
-    p_doorbell_phone: draft.doorbellPhone.trim(),
+    // The RPC raises 22023 on a malformed or blank address rather than storing
+    // it, because a null doorbell_email is not an empty state: doorbell_recipient()
+    // silently falls back to the owner's login and every future booking request
+    // goes to the wrong inbox looking perfectly healthy. Validation blocks the
+    // doorbell step on the same shape, so this is belt and braces.
+    p_doorbell_email: draft.doorbellEmail.trim(),
     p_offering_name: draft.offeringName.trim(),
     p_price_cents: toCents(draft.price),
     p_pricing_mode: draft.pricingMode,

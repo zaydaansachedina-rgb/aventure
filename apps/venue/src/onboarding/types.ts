@@ -63,9 +63,9 @@ export interface OnboardingDraft {
   contactName: string;
   contactIdentifier: string; // email or mobile, keys the account + resume link
 
-  // Step 2 - doorbell (V2)
-  doorbellPhone: string;
-  doorbellVerified: boolean;
+  // Step 2 - doorbell (V2). An email address since 2026-08-13: buying an SMS
+  // number needs government ID verification, so delivery moved to Resend.
+  doorbellEmail: string;
 
   // Step 3 - offering + price (V3)
   offeringName: string;
@@ -115,8 +115,7 @@ export const EMPTY_DRAFT: OnboardingDraft = {
   address: "",
   contactName: "",
   contactIdentifier: "",
-  doorbellPhone: "",
-  doorbellVerified: false,
+  doorbellEmail: "",
   offeringName: "",
   pricingMode: "per_person",
   price: "",

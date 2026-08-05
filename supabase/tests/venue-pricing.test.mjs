@@ -63,7 +63,14 @@ await db.exec(`
   grant usage on schema auth to anon, authenticated, service_role;
 `);
 
-const files = readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort();
+// pglite:skip marks migrations that need server extensions this in-process
+// Postgres does not ship (pg_cron, pg_net). They carry no schema or behaviour a
+// test could assert; applying them just aborts the run on "extension not
+// available", which is how the whole suite broke once already.
+const files = readdirSync(migrationsDir)
+  .filter((f) => f.endsWith(".sql"))
+  .filter((f) => !readFileSync(join(migrationsDir, f), "utf8").startsWith("-- pglite:skip"))
+  .sort();
 for (const f of files) {
   await db.exec(readFileSync(join(migrationsDir, f), "utf8"));
 }
@@ -279,6 +286,62 @@ const { rows: crewOfferings } = await db.query(
 );
 check("a crew user reads the published offering too (needed for capacity)", crewOfferings[0].n === 1);
 
+// The read above is the real assertion for 20260809000000. A policy expression
+// runs as the querying role, so if that migration had revoked EXECUTE from
+// authenticated along with anon, this read would fail with "permission denied
+// for function" rather than returning a row.
+check("...which proves authenticated kept EXECUTE on the publication helpers", crewOfferings[0].n === 1);
+
+// RLS alone does NOT scope offerings to one owner, and the venue app must not
+// assume it does.
+//
+// offerings carries two permissive policies: offerings_all (owns_venue) and
+// offerings_crew_read (any authenticated user, published venues). Permissive
+// policies are OR'd, and a venue owner is also `authenticated`, so an owner
+// matches BOTH. getOfferings() originally selected every row and let RLS narrow
+// it; the settings screen then listed every published venue's offerings,
+// including other real users'. It shipped that way.
+//
+// This asserts the hazard rather than the fix, deliberately. If someone later
+// "simplifies" repo.ts by dropping the .eq("venue_id", ...) filter on the
+// grounds that RLS already handles it, this test still passes and the bug comes
+// straight back. So the assertion is: an owner CAN see a published stranger's
+// offering, therefore the query must scope itself.
+const { rows: ownerSees } = await db.query(
+  `select count(*)::int as n from public.offerings where venue_id = $1`,
+  [CLIMB ? (await db.query(`select venue_id from public.offerings where id=$1`, [CLIMB])).rows[0].venue_id : null],
+);
+check("sanity: the gym's own offering is visible to its owner", ownerSees[0].n >= 1);
+
+await db.query(`select set_config('app.test_uid', $1, false)`, [OWNER]);
+// No join to venues. venues carries only an owner policy, so joining through it
+// hides the very rows this is trying to catch -- which is exactly why the bug
+// survived a hand check against the database: the obvious diagnostic query
+// masks it, and only the app's own unscoped select reveals it.
+const { rows: crossVenue } = await db.query(
+  `select count(*)::int as n from public.offerings
+    where venue_id not in (select id from public.venues)`,
+);
+check(
+  "RLS alone lets an owner see OTHER venues' published offerings -- so repo.ts must filter by venue_id",
+  crossVenue[0].n > 0,
+  `${crossVenue[0].n} foreign offerings visible; if this is 0 the crew-read policy changed and repo.ts scoping should be revisited`,
+);
+
+await db.exec(`reset role`);
+await db.exec(`set role anon`);
+let anonProbe = false;
+try {
+  await db.query(`select public.offering_is_published($1)`, [CLIMB]);
+  anonProbe = true;
+} catch (e) {
+  anonProbe = e?.code !== "42501";
+}
+check("anon cannot probe publication status over rpc", !anonProbe);
+await db.exec(`reset role`);
+await db.exec(`set role authenticated`);
+await db.query(`select set_config('app.test_uid', $1, false)`, [CREW]);
+
 // Crew: pause the venue and the pricing disappears.
 await db.exec(`reset role`);
 await db.query(`update public.venues set accepting_bookings = false where id = $1`, [GYM]);
@@ -362,7 +425,7 @@ await db.exec(`set role authenticated`);
 await db.query(`select set_config('app.test_uid', $1, false)`, [NEW_OWNER]);
 const { rows: made } = await db.query(
   `select public.create_venue_from_onboarding(
-     'Axe Co'::text,'axe_throwing'::public.venue_type,'Jo'::text,'+14165550111'::text,
+     'Axe Co'::text,'axe_throwing'::public.venue_type,'Jo'::text,'desk@axeco.test'::text,
      'Lane hire'::text, 4000::integer, 8::integer, 90::integer,
      array[0,1]::smallint[], '11:00'::time,'23:00'::time,
      null::text,null::text,'America/Toronto'::text,5::integer,
@@ -381,5 +444,78 @@ check("onboarding wrote exactly one line item", rpcItems.length === 1, JSON.stri
 check("it is required and carries the wizard's price", rpcItems[0]?.amount_cents === 4000 && rpcItems[0]?.is_required === true);
 check("pricing_mode per_person maps to basis per_person", rpcItems[0]?.basis === "per_person", rpcItems[0]?.basis);
 
-console.log(`\n${passed} passed, ${failed} failed`);
+// --- create_offering_with_price ------------------------------------------------
+// The failure this function exists to prevent is an offering with no price
+// items: compute_offering_total sums what it finds, finds nothing, and returns
+// zero, which the matcher offers to a crew as a free booking.
+await db.exec(`set role authenticated`);
+await db.query(`select set_config('app.test_uid', $1, false)`, [OTHER]);
+
+const { rows: newOffering } = await db.query(
+  `select public.create_offering_with_price(
+     $1::uuid, 'Bouldering + shoes'::text, 12::integer, 90::integer,
+     2500::integer, 'Day pass'::text, 'per_person'::public.pricing_basis
+   ) as id`,
+  [GYM],
+);
+const newOfferingId = newOffering[0]?.id;
+check("an owner creates an offering on their own venue", !!newOfferingId);
+
+await expectError(
+  () =>
+    db.query(
+      `select public.create_offering_with_price(
+         $1::uuid, 'Sneaky'::text, 4::integer, 60::integer, 1000::integer,
+         'Admission'::text, 'per_person'::public.pricing_basis) as id`,
+      [VENUE],
+    ),
+  "42501",
+  "an owner cannot create an offering on ANOTHER venue",
+);
+
+for (const [label, args] of [
+  ["a zero price is rejected", `$1::uuid,'X'::text,4,60,0,'A'::text,'per_person'::public.pricing_basis`],
+  ["a negative price is rejected", `$1::uuid,'X'::text,4,60,-500,'A'::text,'per_person'::public.pricing_basis`],
+  ["capacity below 1 is rejected", `$1::uuid,'X'::text,0,60,1000,'A'::text,'per_person'::public.pricing_basis`],
+  ["zero duration is rejected", `$1::uuid,'X'::text,4,0,1000,'A'::text,'per_person'::public.pricing_basis`],
+  ["a blank name is rejected", `$1::uuid,'  '::text,4,60,1000,'A'::text,'per_person'::public.pricing_basis`],
+]) {
+  await expectError(
+    () => db.query(`select public.create_offering_with_price(${args}) as id`, [GYM]),
+    "22023",
+    label,
+  );
+}
+await db.exec(`reset role`);
+
+// The point of the transaction: the offering and its price arrive together.
+const { rows: itemsOfNew } = await db.query(
+  `select name, amount_cents, basis, is_required
+     from public.offering_price_items where offering_id = $1`,
+  [newOfferingId],
+);
+check("the new offering has exactly one price item", itemsOfNew.length === 1);
+check("...which is required", itemsOfNew[0]?.is_required === true);
+check("...at the amount given", itemsOfNew[0]?.amount_cents === 2500);
+
+const totalNew = await total(newOfferingId, 4);
+check(
+  "it totals a real price immediately, never zero",
+  totalNew.total_cents === 10000,
+  JSON.stringify(totalNew),
+);
+
+// A rejected create must leave nothing behind, or the zero-price state comes
+// back through the failure path instead of the happy one.
+const { rows: orphans } = await db.query(
+  `select count(*)::int as n from public.offerings o
+    where o.venue_id = $1
+      and not exists (select 1 from public.offering_price_items i
+                       where i.offering_id = o.id)`,
+  [GYM],
+);
+check("no offering on this venue is left without pricing", orphans[0]?.n === 0, `${orphans[0]?.n} found`);
+
+console.log(`
+${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

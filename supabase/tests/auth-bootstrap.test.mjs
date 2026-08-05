@@ -66,6 +66,7 @@ await db.exec(`
   );
   create role anon nologin;
   create role authenticated nologin;
+  create role service_role nologin bypassrls;
   create function auth.uid() returns uuid
     language sql stable
   as $$ select nullif(current_setting('app.test_uid', true), '')::uuid $$;
@@ -74,7 +75,14 @@ await db.exec(`
 `);
 
 // --- Apply every migration in order -----------------------------------------
-const files = readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort();
+// pglite:skip marks migrations that need server extensions this in-process
+// Postgres does not ship (pg_cron, pg_net). They carry no schema or behaviour a
+// test could assert; applying them just aborts the run on "extension not
+// available", which is how the whole suite broke once already.
+const files = readdirSync(migrationsDir)
+  .filter((f) => f.endsWith(".sql"))
+  .filter((f) => !readFileSync(join(migrationsDir, f), "utf8").startsWith("-- pglite:skip"))
+  .sort();
 for (const f of files) {
   const sql = readFileSync(join(migrationsDir, f), "utf8");
   await db.exec(sql);

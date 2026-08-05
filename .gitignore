@@ -36,3 +36,12 @@ supabase/.temp/
 
 .vercel
 .env*
+
+# Skills installed by `npx skills add`. skills-lock.json pins the source repo and
+# a content hash for each, so the vendored copies are reproducible and do not
+# belong in git: 80 files of third-party content, duplicated byte for byte across
+# .claude/ and .agents/, that would then need reviewing on every upstream bump.
+.claude/skills/supabase/
+.claude/skills/supabase-postgres-best-practices/
+.agents/skills/supabase/
+.agents/skills/supabase-postgres-best-practices/

@@ -9,6 +9,20 @@ interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
 
 // Persistent label (never placeholder-only), visible focus ring, error text in a
 // dark readable color on cream.
+//
+// Label, INPUT, then hint. The hint used to sit between the label and the input,
+// which pushed the input down by the height of the hint. In any side-by-side
+// pair where only one field has a hint, the two inputs then landed at different
+// heights: measured at 28px apart on the settings screen, between "Contact name"
+// and "Doorbell SMS number". A row of controls that does not line up reads as
+// carelessness on the screen where a venue types their real details.
+//
+// Putting the hint under the input fixes it structurally rather than per-layout,
+// and matches what Material, Polaris and Carbon all do with helper text.
+//
+// Hint and error share one slot, error winning. Stacking both would reintroduce
+// a variable-height tail and undo the alignment the moment a field fails
+// validation, which is exactly when the form is hardest to read.
 export function Field({ label, hint, error, id, ...props }: FieldProps) {
   const autoId = useId();
   const fieldId = id ?? autoId;
@@ -22,11 +36,6 @@ export function Field({ label, hint, error, id, ...props }: FieldProps) {
       <label htmlFor={fieldId} className="text-sm font-medium text-ink">
         {label}
       </label>
-      {hint ? (
-        <p id={hintId} className="text-sm text-muted-dark">
-          {hint}
-        </p>
-      ) : null}
       <input
         id={fieldId}
         aria-invalid={error ? true : undefined}
@@ -37,6 +46,10 @@ export function Field({ label, hint, error, id, ...props }: FieldProps) {
       {error ? (
         <p id={errorId} className="text-sm font-medium text-error">
           {error}
+        </p>
+      ) : hint ? (
+        <p id={hintId} className="text-sm text-muted-dark">
+          {hint}
         </p>
       ) : null}
     </div>
