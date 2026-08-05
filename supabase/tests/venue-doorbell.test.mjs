@@ -307,5 +307,59 @@ check(
   JSON.stringify(fns.map((f) => f.proconfig)),
 );
 
+// --- 9. The read window ---------------------------------------------------------
+// get_booking_by_token used to filter on id + token hash and nothing else, so a
+// doorbell link kept rendering a crew's accessibility and dietary notes forever
+// from whatever inbox it landed in. Two windows now close, at different times.
+await asRole(null);
+
+const ended = await newBooking({ hoursOut: -2, status: "confirmed" });      // session finished
+const recent = await newBooking({ hoursOut: -24 * 29, status: "confirmed" }); // 29 days ago
+const ancient = await newBooking({ hoursOut: -24 * 31, status: "confirmed" }); // 31 days ago
+const stale = await newBooking({ hoursOut: -24 * 40 });                      // never answered
+
+await asRole("anon");
+await db.query(`select set_config('app.test_uid', '', false)`);
+
+const readBy = async (b) =>
+  (await db.query(`select * from public.get_booking_by_token($1,$2)`, [b.id, b.token])).rows;
+
+const afterSession = await readBy(ended);
+check("a finished booking still resolves for its confirmation reference", afterSession.length === 1);
+check(
+  "...but its notes are gone once the session has ended",
+  Array.isArray(afterSession[0]?.notes) && afterSession[0].notes.length === 0,
+  JSON.stringify(afterSession[0]?.notes),
+);
+
+check("29 days after the session the row still resolves", (await readBy(recent)).length === 1);
+check("31 days after the session the link goes dark", (await readBy(ancient)).length === 0);
+check(
+  "a pending booking nobody ever answered also goes dark",
+  (await readBy(stale)).length === 0,
+);
+
+// The window must not be keyed on request_expires_at. That is a minutes-long
+// response deadline, so a booking accepted today for a session weeks out has one
+// already in the past; bounding on it would blank the link before the session.
+await asRole(null);
+const future = await newBooking({ hoursOut: 24 * 35, status: "confirmed" });
+await db.query(
+  `update public.bookings set request_expires_at = now() - interval '20 days' where id = $1`,
+  [future.id],
+);
+await asRole("anon");
+await db.query(`select set_config('app.test_uid', '', false)`);
+const far = await readBy(future);
+check(
+  "a far-future booking whose response deadline long passed still reads",
+  far.length === 1,
+  `rows=${far.length}`,
+);
+check(
+  "...and still carries its notes, because the session has not happened",
+  far[0]?.notes?.length === 1,
+);
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

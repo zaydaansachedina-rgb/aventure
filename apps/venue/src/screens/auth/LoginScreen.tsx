@@ -18,6 +18,7 @@
 import { useRef, useState } from "react";
 import { Button } from "@aventure/shared/design";
 import { Field } from "../../onboarding/components/Field.js";
+import { isEmail } from "../../lib/email.js";
 import { supabase } from "../../lib/supabase.js";
 import { mapAuthError } from "../../lib/auth/errors.js";
 
@@ -113,6 +114,16 @@ export function LoginScreen() {
       setError("Enter the email you signed up with.");
       return;
     }
+    // Checked here, in the app's own error slot, rather than left to the
+    // browser. type="email" on a submitting form already blocked a malformed
+    // address, but it did it with the native grey tooltip: different type from
+    // the line above, positioned over the submit button, and gone on blur. Two
+    // unrelated-looking errors for one field on the first screen a venue ever
+    // sees. The form now carries noValidate so this is the only one.
+    if (!isEmail(email)) {
+      setError("That does not look like an email address. Check for a typo.");
+      return;
+    }
     if (!begin()) return;
     try {
       const { error: sendError } = await supabase.auth.signInWithOtp({
@@ -201,6 +212,9 @@ export function LoginScreen() {
 
         <form
           className="mt-6 flex flex-col gap-4"
+          // The shape check lives in sendCode so it renders in the same slot,
+          // and with the same styling, as every other error on this screen.
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
             void (stage === "email" ? sendCode() : verify());
