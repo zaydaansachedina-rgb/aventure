@@ -94,37 +94,41 @@ try {
     [version],
   );
   if (already.length > 0) {
+    // if/else rather than an early process.exit(). exit() terminates before the
+    // `finally` runs, so the pooler connection is dropped instead of closed, and
+    // on Windows it can truncate a piped stdout mid-write. The four lines below
+    // are the entire explanation for a non-zero exit; losing them leaves the
+    // caller with a bare failure and nothing to act on.
     await client.query("rollback");
     console.error(`refusing ${base}: version ${version} is already recorded as "${already[0].name}"`);
     console.error("nothing was applied. to change a migration that has shipped, add a new one");
     console.error("with `create or replace`; to correct the ledger itself, use");
     console.error("`supabase migration repair`, not this script");
     process.exitCode = 1;
-    process.exit();
-  }
-
-  await client.query(sql);
-
-  await client.query(
-    `insert into supabase_migrations.schema_migrations (version, name, statements)
-     values ($1, $2, $3)`,
-    [version, name, [sql]],
-  );
-
-  if (dryRun) {
-    // A real rehearsal, not a static check: the DDL ran, the ledger insert ran,
-    // and both are discarded. That proves the migration actually applies against
-    // the live schema rather than only that the file parses.
-    //
-    // It takes the same locks the real run would, briefly. On a database with a
-    // per-minute cron dispatcher, do not rehearse a migration that rewrites a
-    // large table during a busy period.
-    await client.query("rollback");
-    console.log(`DRY RUN ok: ${base} applies cleanly and would record version ${version}`);
-    console.log("rolled back, nothing was kept");
   } else {
-    await client.query("commit");
-    console.log(`applied ${base} and recorded version ${version}`);
+    await client.query(sql);
+
+    await client.query(
+      `insert into supabase_migrations.schema_migrations (version, name, statements)
+       values ($1, $2, $3)`,
+      [version, name, [sql]],
+    );
+
+    if (dryRun) {
+      // A real rehearsal, not a static check: the DDL ran, the ledger insert ran,
+      // and both are discarded. That proves the migration actually applies against
+      // the live schema rather than only that the file parses.
+      //
+      // It takes the same locks the real run would, briefly. On a database with a
+      // per-minute cron dispatcher, do not rehearse a migration that rewrites a
+      // large table during a busy period.
+      await client.query("rollback");
+      console.log(`DRY RUN ok: ${base} applies cleanly and would record version ${version}`);
+      console.log("rolled back, nothing was kept");
+    } else {
+      await client.query("commit");
+      console.log(`applied ${base} and recorded version ${version}`);
+    }
   }
 } catch (e) {
   try {
