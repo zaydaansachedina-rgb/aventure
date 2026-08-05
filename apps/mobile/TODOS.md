@@ -155,6 +155,57 @@ Gate: must close before Phase 1's done-definition in
 matcher firing.
 **P1 · M** (Track A, Phase 1)
 
+### M92. The migration ledger does not describe this database
+`supabase_migrations.schema_migrations` holds 21 rows. `supabase/migrations/`
+holds 36 files. Not one of the 21 recorded `version` values matches the filename
+prefix it came from: the ledger says `20260712194441 helpers`, the file is
+`20260626115900_helpers.sql`. Only the `name` column lines up, and `name` is
+descriptive. **`version` is the key the CLI matches on**, so by the CLI's own
+semantics all 21 rows are orphans and all 36 files are unapplied.
+
+The schema itself is fine and ahead of the ledger. 14 migrations that no row
+mentions are verifiably live, confirmed read-only against the project on
+2026-08-05: `match_crew_request`, `ping_next_venue`, `rollback_ping`,
+`venue_slot_is_free`, `venue_has_day_capacity`, `offering_price_items`,
+`compute_offering_total`, `create_venue_from_onboarding`, `mint_doorbell_token`,
+`venue_dashboard_kpis`, `venue_is_published`, `bookings.crew_request_id`, the
+`doorbell_phone` constraint, the `create_profile_on_signup` trigger, and a
+`dispatch-pings` cron job that had 60 successful ticks in the preceding hour.
+
+**Root cause.** `scripts/deploy-migration.mjs` applies a file in a transaction
+and never writes a ledger row. Its own header says migrations "have historically
+been applied by hand" and it "keeps the same one-shot semantics." The 21 rows are
+residue from an earlier dashboard or CLI path that stamped apply-time timestamps.
+Tracking stopped the day the script became the tool.
+
+**What it costs.** Nothing is corrupt and nothing is at risk of silent damage;
+every unrecorded migration either no-ops or fails loudly on re-apply (see the
+report that filed this). The cost is that CLI-based migration work is blocked. A
+teammate running `supabase migration up` sees 36 pending migrations, the first
+non-idempotent one aborts, and no later migration is ever reached. Anyone
+bootstrapping a local database from the ledger gets a schema that does not match
+production. **This is why it blocks onboarding: the second developer cannot use
+the standard tooling at all until it is reconciled.**
+
+The dangerous version of this is a `supabase db reset` aimed at the live project
+by someone trying to "fix" the pending list. That drops and replays everything.
+Nothing in the repo warns against it today.
+
+**Fix, in order:**
+1. Rewrite the ledger to match filenames: 36 rows whose `version` is each file's
+   timestamp prefix and whose `name` is the rest, replacing the 21 residue rows.
+   Do it in one transaction, against a backup, and verify by confirming
+   `supabase migration list` reports zero pending afterwards.
+2. Make `scripts/deploy-migration.mjs` insert its own ledger row inside the same
+   transaction as the migration it applies, so the row and the DDL commit or roll
+   back together. Refuse to apply a file whose version is already recorded.
+3. Add the `db reset` warning to `supabase/README.md`.
+
+Gate: must close before a second developer clones. It is not a code defect, it is
+a tooling-state defect that makes the documented workflow fail on their first
+command.
+**P0 · M** (Track A, Phase 0)
+
 ---
 
 ## B. Crew-side schema that does not exist
