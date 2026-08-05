@@ -155,9 +155,25 @@ await db.query(
   [SHUT],
 );
 
+// Pinned to a venue-local wall-clock hour, not "now + 30 hours". Same fix, and
+// the same reason, as venue-matcher-hardening.test.mjs:107.
+//
+// A relative offset drifts with the time of day the suite happens to run. Late
+// enough in the afternoon and `now() + 30 hours` lands near midnight local,
+// where a 60-minute offering runs past the 23:59 close and the availability
+// guard rejects the whole fan-out. The suite passed at 18:00 UTC and failed at
+// 21:21 UTC on identical code, which is the test lying rather than the matcher
+// breaking.
+//
+// Tomorrow at 19:00 local is 19h out at the latest and 43h at the earliest, so
+// it sits inside the 12h-48h response-window tier this test asserts on no matter
+// when it runs, and it is nowhere near the 03:00-04:00 hours SHUT opens for.
+const LOCAL_DAY = "(date_trunc('day', (now() at time zone 'America/Toronto')) + interval '1 day')";
+const QUEST = `((${LOCAL_DAY} + interval '19 hours') at time zone 'America/Toronto')`;
+
 const { rows: req } = await db.query(
   `insert into public.crew_requests (crew_id, starts_at, party_size)
-   values ($1, now() + interval '30 hours', 6) returning id`,
+   values ($1, ${QUEST}, 6) returning id`,
   [CREW],
 );
 const REQ = req[0].id;
