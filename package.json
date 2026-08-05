@@ -10,7 +10,6 @@
     "api"
   ],
   "scripts": {
-    "dev:crew": "bun --filter @aventure/crew dev",
     "dev:venue": "bun --filter @aventure/venue dev",
     "dev:api": "bun --filter @aventure/api dev",
     "build": "bun --filter '*' build",

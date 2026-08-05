@@ -48,11 +48,14 @@ mobile item: `app.json` has no `updates` key and `expo-updates` is not a
 dependency, so every JS-only fix waits on App Store review.
 **P1 · M**
 
-### M4. No typecheck script
-`package.json` scripts are start / android / ios / web / lint / reset-project.
-Typecheck works but nobody runs it by name, so it is not in anyone's habit and
-cannot be a CI step.
-**P1 · S**
+### M4. ~~No typecheck script~~ — FIXED 2026-08-05
+Added `"typecheck": "tsc --noEmit"` to `apps/mobile/package.json`.
+
+Bonus nobody expected: root `bun run typecheck` now covers the mobile app too.
+`bun --filter '*'` walks the directory tree rather than the `workspaces` list, so
+the app was always reachable, it just had no script to call. One command now
+typechecks all four packages.
+**DONE**
 
 ### M5. Zero tests
 No test file exists in `apps/mobile`, no runner is installed. The venue side has
@@ -713,7 +716,12 @@ will plan the wrong work.
 (M30, M62) hide real broken behaviour behind the excuse.
 **P1 · S**
 
-### M82. `AGENTS.md` points at the wrong Expo docs
+### M82. ~~`AGENTS.md` points at the wrong Expo docs~~ — FIXED 2026-08-05
+Corrected to v54 to match `expo ^54.0.35`, and the file now tells the reader to
+check `package.json` rather than trust the line, since it was wrong for a month.
+**DONE**
+
+<details><summary>original entry</summary>
 It says read the v56 docs before writing code. The app is on SDK 54.0.35 and
 `docs/auth-status.md` already flagged this. Every agent session starts by reading
 docs for a version this app is not on.
@@ -775,11 +783,25 @@ Every future query needs it, and the pattern should be decided once before there
 are forty call sites rather than after.
 **P2 · M**
 
-### M88. `apps/crew` still exists and is wrong
+### M88. ~~`apps/crew` still exists and is wrong~~ — DELETED 2026-08-05
+Deleted rather than documented. A README saying "this is not the mobile app"
+would have left it first in the root README's structure block, still bound to
+`bun run dev:crew`, and still breaking `bun run typecheck` — which is not
+unambiguous, it is a labelled trap.
+
+46 lines of event-staffing scaffold, nothing imported it, and `bun run typecheck`
+now exits 0 for the first time. Root `README.md` and `CLAUDE.md` both say plainly
+that the consumer app is `apps/mobile` and that no `apps/crew` exists. Recoverable
+from git history if the shell is ever wanted.
+**DONE**
+
+<details><summary>original entry</summary>
+
 33 lines of an event-staffing scaffold with a broken typecheck. It is not the
 consumer app; `apps/mobile` is. It has already caused work to be routed to the
 wrong directory once. Delete it or empty it.
 **P1 · S**
+</details>
 
 ### M89. `kickbacks.vsix` is committed at the app root
 A 280KB VS Code extension binary sitting in `apps/mobile/`. Also

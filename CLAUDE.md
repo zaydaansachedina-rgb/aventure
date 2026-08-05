@@ -6,8 +6,13 @@ Read [`docs/product-spec.md`](./docs/product-spec.md), [`docs/build-plan.md`](./
 
 ## Repo layout
 
-- `apps/crew`, `apps/venue` — web apps (React + Vite + Tailwind, bun workspaces)
-- `apps/mobile` — Expo / React Native app (consumer, iOS-first). Excluded from the bun workspace; uses its own npm + Expo tooling. See [`apps/mobile/AGENTS.md`](./apps/mobile/AGENTS.md).
+- `apps/venue` — venue-facing web app (React + Vite + Tailwind, bun workspace). The supply side: booking dashboard, calendar, offerings, earnings.
+- `apps/mobile` — **the consumer app** (Expo / React Native, iOS-first). The demand side. Excluded from the bun workspace; uses its own npm + Expo tooling. See [`apps/mobile/AGENTS.md`](./apps/mobile/AGENTS.md).
+
+> There is no `apps/crew`. It was a wrong-domain scaffold (event-staffing, not
+> this product) that never had a working typecheck, and it was deleted on
+> 2026-08-05 after misrouting consumer-app work twice. The consumer app is
+> `apps/mobile`. Recover from git history if you ever need the shell.
 - `packages/shared` — shared domain types + design system
 - `api` — Node + TypeScript backend
 - `supabase` — schema, migrations, seed data. Migration validation (PGlite, in-memory Postgres) lives in `supabase/tests/`; run `bun run test:db` from the root before applying any trigger/RLS migration. `scripts/deploy-migration.mjs` applies one migration file to the live project.
