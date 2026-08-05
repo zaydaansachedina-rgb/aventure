@@ -267,6 +267,39 @@ the next person reading the advisor does not "fix" it and break the doorbell.
 **Priority:** n/a — do not action without a doorbell regression test.
 **Depends on:** A test proving the public doorbell survives it.
 
+### Doorbell token read access never expires (security)
+
+**What:** `get_booking_by_token` filters on exactly three things: booking id,
+hash not null, hash matches. It returns `b.status` and `b.request_expires_at`
+to the client but never filters on either. `respond_to_booking`, in the same
+migration, checks both. The write path expires; the read path does not.
+
+**Why:** The returned payload includes `booking_notes`, whose enum is
+`accessibility | dietary | occasion | other`, plus the crew leader's name and
+party size. So a doorbell link sitting in a shared front-desk inbox keeps
+rendering a crew's accessibility and dietary notes indefinitely, months after
+the session. Those are third-party, health-adjacent personal data about people
+who never agreed to be retained in a venue's mailbox.
+
+**Not a compromise:** the token cannot write once the booking is answered
+(`respond_to_booking` returns `already_answered`). This is disclosure only.
+
+**Fix:** give the read path a cutoff like the write path has. Cheapest:
+`and (b.request_expires_at is null or b.request_expires_at > now() - interval '30 days')`
+in the WHERE clause, which keeps the confirmation reference reachable for a
+sensible window then closes. Stronger: stop returning the notes jsonb once
+status is past pending/confirmed. Do NOT null `doorbell_token_hash` on
+completion, that breaks the `already_answered` path that hands back the
+confirmation reference.
+
+**Context:** Found by /cso 2026-08-05, confidence 9/10, verified by quoting the
+WHERE clause. Also the reason the token-in-URL finding was accepted rather than
+fixed: a recovered token stops mattering once read access expires.
+
+**Effort:** S
+**Priority:** P2
+**Depends on:** None. Needs a PGlite assertion that an old token reads nothing.
+
 ## Completed
 
 ### Availability editing wired to `availability_hours` — done 2026-08-13
