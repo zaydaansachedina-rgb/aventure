@@ -1,16 +1,18 @@
 {
   "expo": {
-    "name": "aventure-app",
-    "slug": "aventure-app",
+    "name": "Aventure",
+    "slug": "aventure",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "aventureapp",
     "userInterfaceStyle": "light",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "world.aventure.app"
     },
     "android": {
+      "package": "world.aventure.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -37,7 +39,21 @@
       ],
       "expo-font",
       "@react-native-community/datetimepicker",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "color": "#E2693E"
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Aventure saves the photos from your night out to your camera roll.",
+          "savePhotosPermission": "Aventure saves the photos from your night out to your camera roll.",
+          "isAccessMediaLocationEnabled": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

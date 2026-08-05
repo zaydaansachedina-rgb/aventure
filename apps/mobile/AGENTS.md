@@ -1,12 +1,54 @@
 # Expo HAS CHANGED
 
-This app is on **SDK 54** (`expo ^54.0.35` in package.json). Read the exact
+This app is on **SDK 54** (`expo ~54.0.36` in package.json). Read the exact
 versioned docs at https://docs.expo.dev/versions/v54.0.0/ before writing any code.
 
 Check `package.json` rather than trusting this line: it said v56 for a month
 while the app ran 54, which is worse than saying nothing. Versioned Expo docs
 differ enough between majors that following the wrong set produces code that
 looks right and does not run.
+
+# Building this app
+
+**`eas build --platform ios` before the Apple Developer account clears drops you
+into an unexplained credentials prompt.** It does not say "you need a paid Apple
+Developer account." It asks for credentials it cannot obtain and waits. If you
+hit that prompt, the account is the reason; stop and check its status rather than
+trying to answer it.
+
+That gate is Apple's and there is no way around it: installing on a physical
+iPhone needs a provisioning profile, which needs the paid Developer Program.
+
+What works before the account exists:
+
+| Path | Needs Apple account? | Who |
+|---|---|---|
+| `npx expo start --web` | no | anyone, any OS |
+| `npx expo run:ios` (Simulator) | **no** — Simulator builds use free provisioning | Mac only |
+| `eas build -p android --profile development` | no | anyone, installs on a real Android phone |
+| `eas build -p ios` | **yes** | blocked until approved |
+
+The Simulator path is the daily driver on a Mac. It needs no EAS account and no
+Developer account, and it exercises the real `expo-secure-store` path that the web
+build fakes.
+
+## Why `eas.json` looks the way it does
+
+`eas.json` is strict JSON and takes no comments, so the reasoning lives here.
+
+- **`cli.appVersionSource: "remote"`** — EAS owns `buildNumber` and `versionCode`.
+  Without this key newer EAS CLI versions warn or refuse.
+- **`android.buildType: "apk"` on `development` and `preview`** — the default for
+  a non-development profile is `app-bundle`, and an `.aab` **cannot be sideloaded
+  onto a phone**. The whole point of internal distribution here is that a
+  Windows-only developer can install a build from a URL, so the APK is
+  load-bearing, not a preference. `production` keeps `app-bundle` because that is
+  what Google Play wants.
+- **`distribution: "internal"`** — this is what produces an installable
+  over-the-air URL instead of a store submission.
+- **`developmentClient: true` on `development`** — pairs with the
+  `expo-dev-client` dependency. Without both, the build cannot attach to a Metro
+  bundler and the dev menu never appears.
 
 # NEVER run `supabase db reset` against the live project
 

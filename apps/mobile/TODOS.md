@@ -29,18 +29,61 @@ Effort key: **S** under a day, **M** one to three days, **L** more than three.
 
 ## A. Ship blockers (infrastructure that does not exist)
 
-### M1. No bundle identifier or package name
-`app.json` has no `ios.bundleIdentifier` and no `android.package`. Neither store
-build can be produced without them, and changing a bundle id after first submit
-means a new app listing.
-**P0 · S**
+### M1. ~~No bundle identifier or package name~~ — DONE 2026-08-05
+`ios.bundleIdentifier` and `android.package` are both `world.aventure.app`.
+Reverse-DNS of `aventure.world`, a domain tied to the registered entity Aventure
+World. Chosen deliberately because changing it after first store submit means a
+new app listing and a lost download history.
 
-### M2. No EAS Build config
-There is no `eas.json` anywhere in the repo. Every build so far has been Expo Go,
-which cannot load the native modules the app already depends on
-(`expo-secure-store`, `expo-notifications`, `expo-media-library`). A development
-build is needed before any of those can be tested on hardware.
-**P0 · M**
+Also renamed the Expo `slug` from the scaffold's `aventure-app` to `aventure`,
+because the slug becomes the EAS project identity and is awkward to change once a
+project exists. `name` went from `aventure-app` to `Aventure`: it is the label
+under the icon on the home screen, and shipping the scaffold string would have
+been a visible bug.
+**DONE**
+
+### M2. ~~No EAS Build config~~ — CONFIG DONE 2026-08-05, project not yet created
+`apps/mobile/eas.json` exists with development / preview / production profiles,
+and `expo-dev-client` is installed. `npx expo-doctor` passes 18/18.
+
+Four things the first draft missed, all caught in review and fixed:
+
+1. `cli.appVersionSource: "remote"` was absent. It is in EAS's own default
+   template and newer CLI versions warn or refuse without it.
+2. `android.buildType` was unset, which resolves to `app-bundle`. An `.aab`
+   cannot be sideloaded, so internal distribution would have produced a file the
+   Windows-only developer could not install. Now `apk` on development and
+   preview.
+3. `expo-notifications` and `expo-media-library` were dependencies but not
+   plugins, so their entitlements and permission strings never reached the native
+   project. Both are now registered, with real photo-library permission copy.
+4. `expo` was a patch behind what the SDK expected, a known EAS build-failure
+   cause.
+
+**Still open:** the EAS project itself is NOT created. `eas init` would silently
+attach it to whichever Expo account is logged in, and if that is a personal
+account the second developer cannot download builds at all. Ownership is a
+deliberate decision, tracked as **M96**.
+
+Reasoning for every `eas.json` choice is in `apps/mobile/AGENTS.md`, because
+`eas.json` is strict JSON and cannot carry comments.
+**MOSTLY DONE** (blocked on M96)
+
+### M96. The EAS project does not exist yet, and who owns it is a real decision
+`eas init` attaches the project to whichever Expo account is logged in and writes
+`extra.eas.projectId` into `app.json`. Run it without thinking and the project
+lands under a personal account, where the second developer cannot download builds
+at all. That is the exact failure this whole item exists to prevent: a
+Windows-only developer whose only path to a running app is an EAS install URL.
+
+The decision is personal account versus Expo organization. An organization is the
+only shape where a teammate holds their own login rather than borrowing
+credentials, and moving a project between accounts later is disruptive because the
+`projectId` and the update URL are tied to it.
+
+Blocks the second half of M2. Nothing else in Phase 1 depends on it, so it does
+not block schema work.
+**P0 · S** (Track A, Phase 1)
 
 ### M3. No EAS Update (OTA)
 Already tracked in the root `TODOS.md` as P2. Restating here because it is a
