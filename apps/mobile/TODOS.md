@@ -48,11 +48,14 @@ mobile item: `app.json` has no `updates` key and `expo-updates` is not a
 dependency, so every JS-only fix waits on App Store review.
 **P1 · M**
 
-### M4. No typecheck script
-`package.json` scripts are start / android / ios / web / lint / reset-project.
-Typecheck works but nobody runs it by name, so it is not in anyone's habit and
-cannot be a CI step.
-**P1 · S**
+### M4. ~~No typecheck script~~ — FIXED 2026-08-05
+Added `"typecheck": "tsc --noEmit"` to `apps/mobile/package.json`.
+
+Bonus nobody expected: root `bun run typecheck` now covers the mobile app too.
+`bun --filter '*'` walks the directory tree rather than the `workspaces` list, so
+the app was always reachable, it just had no script to call. One command now
+typechecks all four packages.
+**DONE**
 
 ### M5. Zero tests
 No test file exists in `apps/mobile`, no runner is installed. The venue side has
@@ -227,6 +230,61 @@ repo can produce.
 Not done here, tracked separately: the free-tier project still has no automated
 backups. Every restore point is a manual dump someone has to remember to take.
 **DONE**
+
+### M94. Nothing records how two people are supposed to work together
+There is no `CONTRIBUTING.md`. The branch convention, the PR convention, and
+`/ship`'s version-claim protocol exist only in the heads of whoever has been
+running them, and a second full-time developer starts soon.
+
+Specifically undocumented, all of it discovered by doing rather than reading:
+
+- **Branch naming.** `auth-code-only-otp`, `ledger-reconciliation-m92`,
+  `devex-onboarding` are three different conventions across three branches.
+- **The version-claim protocol.** `/ship` bumps `VERSION` and expects the
+  4-digit `MAJOR.MINOR.PATCH.MICRO` form; a 3-digit value makes
+  `gstack-version-bump` refuse. `/landing-report` uses that number to detect two
+  open PRs claiming the same slot, which is the entire mechanism stopping two
+  developers from colliding, and nothing says so.
+- **PR titles must start with `v<VERSION>`.** Enforced by the tooling, written
+  down nowhere.
+- **Bump level.** Which changes are MICRO vs PATCH vs MINOR. v0.1.0.1 was
+  repairs-only; nothing records that rule.
+- **What gates a merge.** `/review` before landing, `bun run test:db` green,
+  and that `apps/crew`-style pre-existing failures must be proven pre-existing
+  against `origin/main` rather than asserted.
+- **Which app is which.** Now in the README, but a contributing guide is where
+  someone looks for "where do I start".
+
+The cost is not confusion, it is collision: two people bumping to the same
+version, or one merging past the other's claimed slot, on a repo where that
+number is load-bearing.
+**P1 · S** (Track B, Phase 1)
+
+### M93. The README implies a working API backend
+`README.md` lists `bun run dev:api` on `:3001` and the workspace table carries
+`@aventure/api` with no qualifier, but `api/src/index.ts` is roughly 30 lines of
+placeholder. A new developer runs the command, gets a server that serves nothing,
+and cannot tell whether they broke it.
+
+The backend itself is already tracked as **M54**. This is only the doc-accuracy
+half: say plainly in the README that `api/` is a stub until M54 lands.
+**P2 · S**
+
+### M95. `docs/` has eleven files and no index
+`docs/` holds product-spec, build-plan, build-tasks, venue-workflow, deploy,
+auth-status, mobile-build-plan-2dev, player-app-design-sprint,
+venue-auth-v0-design, venue-supabase-build-plan, and a `reference/` directory.
+Nothing says which outrank which, which are current, or which are historical
+records of a past session.
+
+`auth-status.md` is a good example of the hazard: it is a point-in-time report,
+it recorded the wrong pooler port as correct for a month, and nothing marks it as
+a snapshot rather than a standing instruction. A new developer cannot tell
+`product-spec.md` (canonical) from `build-tasks.md` (a session's task list).
+
+Fix is a short `docs/README.md`: one line per file, marked canonical / working /
+historical.
+**P2 · S**
 
 ---
 
@@ -713,7 +771,12 @@ will plan the wrong work.
 (M30, M62) hide real broken behaviour behind the excuse.
 **P1 · S**
 
-### M82. `AGENTS.md` points at the wrong Expo docs
+### M82. ~~`AGENTS.md` points at the wrong Expo docs~~ — FIXED 2026-08-05
+Corrected to v54 to match `expo ^54.0.35`, and the file now tells the reader to
+check `package.json` rather than trust the line, since it was wrong for a month.
+**DONE**
+
+<details><summary>original entry</summary>
 It says read the v56 docs before writing code. The app is on SDK 54.0.35 and
 `docs/auth-status.md` already flagged this. Every agent session starts by reading
 docs for a version this app is not on.
@@ -775,11 +838,25 @@ Every future query needs it, and the pattern should be decided once before there
 are forty call sites rather than after.
 **P2 · M**
 
-### M88. `apps/crew` still exists and is wrong
+### M88. ~~`apps/crew` still exists and is wrong~~ — DELETED 2026-08-05
+Deleted rather than documented. A README saying "this is not the mobile app"
+would have left it first in the root README's structure block, still bound to
+`bun run dev:crew`, and still breaking `bun run typecheck` — which is not
+unambiguous, it is a labelled trap.
+
+46 lines of event-staffing scaffold, nothing imported it, and `bun run typecheck`
+now exits 0 for the first time. Root `README.md` and `CLAUDE.md` both say plainly
+that the consumer app is `apps/mobile` and that no `apps/crew` exists. Recoverable
+from git history if the shell is ever wanted.
+**DONE**
+
+<details><summary>original entry</summary>
+
 33 lines of an event-staffing scaffold with a broken typecheck. It is not the
 consumer app; `apps/mobile` is. It has already caused work to be routed to the
 wrong directory once. Delete it or empty it.
 **P1 · S**
+</details>
 
 ### M89. `kickbacks.vsix` is committed at the app root
 A 280KB VS Code extension binary sitting in `apps/mobile/`. Also

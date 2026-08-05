@@ -182,5 +182,7 @@ domain.
 - `.vercel/` is not in `.gitignore`. Add it before anyone runs `vercel link` locally.
 - Generate `connect-src` from `VITE_SUPABASE_URL` at build time to kill the wildcard
   (gap 1).
-- The crew app (`apps/crew`) has no deploy config yet. It needs its own project with
-  its own root directory, not a second entry in this one.
+- The consumer app (`apps/mobile`) has no deploy path yet. It is Expo / React Native
+  and ships through EAS Build and the App Store, not Vercel, so it needs `eas.json`
+  (tracked as M2) rather than a second entry here. `apps/crew` used to be listed in
+  this slot; it was a wrong-domain scaffold and was deleted on 2026-08-05.

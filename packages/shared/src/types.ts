@@ -1,5 +1,5 @@
 // Shared domain types for the Aventure platform.
-// Consumed by apps/crew, apps/venue, and the api backend.
+// Consumed by apps/venue, apps/mobile, and the api backend.
 //
 // These types mirror the SQL in supabase/migrations/2026*.sql (venues,
 // offerings, availability, bookings, payouts, response windows). Keep them in

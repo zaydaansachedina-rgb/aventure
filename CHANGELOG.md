@@ -7,6 +7,36 @@ the version in `VERSION` follows [Semantic Versioning](https://semver.org/).
 
 Versioning begins at 0.1.0. Work before this entry lives in git history only.
 
+## [0.1.0.2] - 2026-08-05
+
+Onboarding repairs. A second developer starts soon, on Windows, with no Apple
+account and no service role key, and this is what stood between a fresh clone and
+a running app.
+
+- **`bun run typecheck` passes.** It never had. `apps/crew` was a 46-line
+  event-staffing scaffold importing a type that no longer exists, and it broke the
+  one quality command the README told you to run. Deleted. The consumer app is
+  `apps/mobile`, which the README now says in three places because `apps/crew` was
+  listed first everywhere and had already sent work to the wrong directory twice.
+
+- **The README gets you running.** It now names the consumer app at all, tells you
+  to copy `.env.example` before starting the dev server rather than after hitting
+  the error, points out that `bun run test:db` needs no credentials and works on a
+  fresh clone, and says the doorbell is delivered by email. It had said SMS since
+  delivery moved to Resend.
+
+- **`apps/mobile` has a `typecheck` script.** Root `bun run typecheck` picks it up
+  too, so one command now covers all four packages.
+
+- **The Expo docs link points at the right major.** It said v56 for an app on
+  SDK 54, which produces code that looks right and does not run.
+
+- **`.env.example` names the session pooler.** It said "pooler string", and the
+  Connect dialog offers two. The transaction pooler on 6543 connects fine for
+  migrations and makes `pg_dump` impossible, so choosing it leaves you unable to
+  back the project up without any sign that anything is wrong. It also now marks
+  the admin credentials optional, because none of them are needed to run the app.
+
 ## [0.1.0.1] - 2026-08-05
 
 Repairs only, no new features. Four defects that had one thing in common: each
