@@ -231,6 +231,61 @@ Not done here, tracked separately: the free-tier project still has no automated
 backups. Every restore point is a manual dump someone has to remember to take.
 **DONE**
 
+### M94. Nothing records how two people are supposed to work together
+There is no `CONTRIBUTING.md`. The branch convention, the PR convention, and
+`/ship`'s version-claim protocol exist only in the heads of whoever has been
+running them, and a second full-time developer starts soon.
+
+Specifically undocumented, all of it discovered by doing rather than reading:
+
+- **Branch naming.** `auth-code-only-otp`, `ledger-reconciliation-m92`,
+  `devex-onboarding` are three different conventions across three branches.
+- **The version-claim protocol.** `/ship` bumps `VERSION` and expects the
+  4-digit `MAJOR.MINOR.PATCH.MICRO` form; a 3-digit value makes
+  `gstack-version-bump` refuse. `/landing-report` uses that number to detect two
+  open PRs claiming the same slot, which is the entire mechanism stopping two
+  developers from colliding, and nothing says so.
+- **PR titles must start with `v<VERSION>`.** Enforced by the tooling, written
+  down nowhere.
+- **Bump level.** Which changes are MICRO vs PATCH vs MINOR. v0.1.0.1 was
+  repairs-only; nothing records that rule.
+- **What gates a merge.** `/review` before landing, `bun run test:db` green,
+  and that `apps/crew`-style pre-existing failures must be proven pre-existing
+  against `origin/main` rather than asserted.
+- **Which app is which.** Now in the README, but a contributing guide is where
+  someone looks for "where do I start".
+
+The cost is not confusion, it is collision: two people bumping to the same
+version, or one merging past the other's claimed slot, on a repo where that
+number is load-bearing.
+**P1 · S** (Track B, Phase 1)
+
+### M93. The README implies a working API backend
+`README.md` lists `bun run dev:api` on `:3001` and the workspace table carries
+`@aventure/api` with no qualifier, but `api/src/index.ts` is roughly 30 lines of
+placeholder. A new developer runs the command, gets a server that serves nothing,
+and cannot tell whether they broke it.
+
+The backend itself is already tracked as **M54**. This is only the doc-accuracy
+half: say plainly in the README that `api/` is a stub until M54 lands.
+**P2 · S**
+
+### M95. `docs/` has eleven files and no index
+`docs/` holds product-spec, build-plan, build-tasks, venue-workflow, deploy,
+auth-status, mobile-build-plan-2dev, player-app-design-sprint,
+venue-auth-v0-design, venue-supabase-build-plan, and a `reference/` directory.
+Nothing says which outrank which, which are current, or which are historical
+records of a past session.
+
+`auth-status.md` is a good example of the hazard: it is a point-in-time report,
+it recorded the wrong pooler port as correct for a month, and nothing marks it as
+a snapshot rather than a standing instruction. A new developer cannot tell
+`product-spec.md` (canonical) from `build-tasks.md` (a session's task list).
+
+Fix is a short `docs/README.md`: one line per file, marked canonical / working /
+historical.
+**P2 · S**
+
 ---
 
 ## B. Crew-side schema that does not exist
