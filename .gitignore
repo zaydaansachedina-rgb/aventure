@@ -45,3 +45,8 @@ supabase/.temp/
 .claude/skills/supabase-postgres-best-practices/
 .agents/skills/supabase/
 .agents/skills/supabase-postgres-best-practices/
+
+# Database dumps. Contain every venue, booking, payout and account row.
+# Never commit these; they are restore points, not source.
+backup-*.sql
+*.dump

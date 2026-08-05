@@ -7,6 +7,40 @@ the version in `VERSION` follows [Semantic Versioning](https://semver.org/).
 
 Versioning begins at 0.1.0. Work before this entry lives in git history only.
 
+## [0.1.0.1] - 2026-08-05
+
+Repairs only, no new features. Four defects that had one thing in common: each
+was verified against a single consumer, recorded as correct, and left to be
+discovered by the next thing that asked something different of it.
+
+- **The migration ledger describes the database again.** It held 21 rows against
+  36 migration files, and no recorded version matched a filename, so the CLI
+  reported every file as pending while 35 were live. Anyone running `supabase
+  migration up` would have watched the first non-idempotent file abort and
+  nothing after it run. Reconciled with `supabase migration repair`: 35 applied,
+  21 orphan rows cleared, one genuinely-unapplied migration left pending.
+
+- **A migration can no longer apply without recording itself.**
+  `scripts/deploy-migration.mjs` wrote the schema change and skipped the ledger,
+  which is how the drift happened. It now writes the ledger row inside the same
+  transaction as the DDL, refuses a version that is already recorded, and offers
+  `--dry-run` to rehearse against the live schema and roll back.
+
+- **The project can be backed up.** `config.toml` declared Postgres 15 against a
+  17.6 server, so `supabase db dump` shipped a `pg_dump` that refused to read the
+  database. Combined with the connection port below, there was no route to a
+  restore point at all on a plan that has no automated backups.
+
+- **`.env` connects in session mode.** The database URL used port 6543, the
+  transaction pooler. That works for applying migrations, which is why it was
+  recorded as correct, and cannot work for `pg_dump`. Now 5432.
+
+- **The test suite stopped depending on what time you run it.** One matcher test
+  built its quest time as "now plus 30 hours", which after mid-afternoon landed
+  near midnight venue-local, where the session ran past closing and the
+  availability guard rejected it. Green at 18:00 and red at 21:21 on identical
+  code. Now pinned to a fixed venue-local hour, as its sibling suite already was.
+
 ## [0.1.0.0] - 2026-08-05
 
 The release that connects the two halves of the marketplace. Until now the venue

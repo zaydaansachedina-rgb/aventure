@@ -3,7 +3,13 @@ project_id = "aventure"
 
 [db]
 port = 54322
-major_version = 15
+# Must match the live project, which runs 17.6. This drives which Postgres image
+# the CLI pulls, so a stale value here is not cosmetic: `supabase db dump` ships
+# the matching pg_dump, and pg_dump refuses to read a server newer than itself.
+# At 15 it pulled pg_dump 15.8, hit "server version mismatch" against 17.6, and
+# no dump was possible at all. It would also give anyone running `supabase start`
+# a Postgres 15 local database to develop against a Postgres 17 production.
+major_version = 17
 
 [api]
 port = 54321

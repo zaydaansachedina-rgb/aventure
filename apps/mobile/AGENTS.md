@@ -2,6 +2,26 @@
 
 Read the exact versioned docs at https://docs.expo.dev/versions/v56.0.0/ before writing any code.
 
+# NEVER run `supabase db reset` against the live project
+
+It drops every table and replays the migrations from scratch. Against production
+that is total data loss: every venue, booking, payout and account.
+
+The migration ledger does not match the files. The CLI will report **36
+migrations pending. They are not pending.** 35 of the 36 are applied and live;
+`supabase_migrations.schema_migrations` holds 21 rows whose `version` values
+match no filename, because `scripts/deploy-migration.mjs` never wrote ledger
+rows. The schema is correct and the bookkeeping is wrong, not the other way
+round.
+
+The trap: you see "36 pending", conclude the database is behind, and reach for
+`db reset` to force it into line. That command believes the ledger and destroys
+the database that is actually right.
+
+Treat `supabase migration up` and `supabase db push` against production as
+blocked for the same reason until M92 is closed. Apply single files with
+`scripts/deploy-migration.mjs`. Tracked as M92 in `apps/mobile/TODOS.md`.
+
 # Migration filenames: check the last one, do not trust the date
 
 Migrations in `supabase/migrations/` apply in filename order, so the only rule

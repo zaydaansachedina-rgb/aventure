@@ -19,9 +19,14 @@ deferred on provider config lead time, not on design.
 | 10. RLS re-verification | `apps/mobile/scripts/verify-auth-rls.mjs`: 3 real accounts via admin API, real verifyOtp sessions, A+B self-join seeded crew | **23/23 passed live**: crewmates see each other, outsider sees neither, accounts deleted via `auth.admin.deleteUser` |
 
 Migration is deployed to the live project (`fekzpwzyheonjvzlhdoz`) via
-`scripts/deploy-migration.mjs` (transactional). Working connection:
-`aws-1-us-east-2.pooler.supabase.com:6543` (discovered via the DB IPv6 prefix
+`scripts/deploy-migration.mjs` (transactional). Connection:
+`aws-1-us-east-2.pooler.supabase.com:5432` (discovered via the DB IPv6 prefix
 in AWS ip-ranges; `aws-0` pooler does not have this tenant).
+
+> **Port corrected 2026-08-05, was 6543.** 6543 is Supavisor transaction mode and
+> does work for `deploy-migration.mjs`, which is why it was recorded here as the
+> working connection. It cannot work for `pg_dump`, so while this said 6543 there
+> was no way to back the project up at all. 5432 is session mode and serves both.
 
 ## Not completed
 
@@ -38,10 +43,13 @@ in AWS ip-ranges; `aws-0` pooler does not have this tenant).
 - **Manual account linking UI**, Apple-relay-email non-linking (accepted v1
   limitation), moderation flow for age lies (ban/appeal), automated CI RLS
   regression suite: all explicitly out of the plan's scope.
-- **`.env` hygiene**: the machine's `apps/mobile/.env` still has a mangled
-  `SUPABASE_DB_URL` line (host part garbled). Correct value:
-  `postgresql://postgres.fekzpwzyheonjvzlhdoz:[YOUR-PASSWORD]@aws-1-us-east-2.pooler.supabase.com:6543/postgres`
-  with `SUPABASE_DB_PASSWORD` holding the raw password on its own line.
+- **`.env` hygiene**: RESOLVED 2026-08-05. The host was never garbled; the port
+  was wrong. Correct value:
+  `postgresql://postgres.fekzpwzyheonjvzlhdoz:[YOUR-PASSWORD]@aws-1-us-east-2.pooler.supabase.com:5432/postgres`
+  with `SUPABASE_DB_PASSWORD` holding the raw password on its own line. Use
+  **5432** (session mode), not 6543 (transaction mode): the latter connects fine
+  for `deploy-migration.mjs` but `pg_dump` cannot use it, which left the project
+  with no way to take a backup.
 - **Pre-existing failures left alone**: `@aventure/crew` typecheck error
   (`CrewSkill` not exported; reproduced on the base tree), uncommitted
   `apps/venue/*` working-tree changes from another process (not part of this
