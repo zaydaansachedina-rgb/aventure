@@ -249,6 +249,37 @@ the next person reading the advisor does not "fix" it and break the doorbell.
 **Priority:** n/a — do not action without a doorbell regression test.
 **Depends on:** A test proving the public doorbell survives it.
 
+## Completed
+
+### Doorbell read window closed — fixed 2026-08-05
+
+**What it was:** `get_booking_by_token` filtered on booking id and token hash
+only. It returned `status` and `request_expires_at` to the client but never
+filtered on either, while `respond_to_booking` in the same migration checked
+both. A doorbell link kept rendering a crew's accessibility and dietary notes
+indefinitely from whatever inbox it landed in.
+
+**What shipped:** two windows. The notes jsonb empties at the end of the
+session; the whole row stops resolving 30 days after `starts_at`.
+
+**The anchor matters.** The first proposed fix bounded on `request_expires_at`.
+That is the response deadline, minutes long, so a booking accepted today for a
+session weeks out already has one in the past and the link would have gone dark
+*before* the session. There is now a test for exactly that case.
+
+Six new PGlite assertions in `venue-doorbell.test.mjs` (41 total).
+
+### Login error styles unified — fixed 2026-08-05
+
+**What it was:** empty email rendered the app's styled message; a malformed one
+rendered the browser's native tooltip, positioned over the submit button and
+gone on blur. Two unrelated-looking errors for one field on the first screen a
+venue sees.
+
+**What shipped:** `noValidate` on the form, and an `isEmail` check in `sendCode`
+so both render in the same slot. Reuses `lib/email.ts`, which matches the
+database constraint, so the form and the schema cannot disagree.
+
 ### Availability editing wired to `availability_hours` — done 2026-08-13
 
 **What it was:** Weekly hours and blocked dates were React state on the calendar
