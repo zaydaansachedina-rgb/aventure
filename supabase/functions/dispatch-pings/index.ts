@@ -40,6 +40,30 @@ type Ping = {
 const money = (cents: number) =>
   (cents / 100).toLocaleString("en-CA", { style: "currency", currency: "CAD" });
 
+// venue_name is the only free-text field that reaches this template, and a venue
+// owner types it. Today the mail goes to that same venue's own doorbell address,
+// so an injected tag would only reach the person who wrote it. That is an
+// accident of the current recipient, not a property of the template, and this is
+// the obvious template to copy the first time a crew gets emailed.
+const esc = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+// Compares in time proportional to the longer input rather than to the shared
+// prefix. A `!==` on a secret leaks its length and, over enough samples, its
+// bytes. Network jitter makes that a hard attack over HTTP, not an impossible
+// one, and the constant-time version is four lines.
+function secretMatches(given: string | null, expected: string): boolean {
+  if (given === null) return false;
+  const a = new TextEncoder().encode(given);
+  const b = new TextEncoder().encode(expected);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
+  }
+  return diff === 0;
+}
+
 function emailBody(p: Ping, link: string): string {
   // Golden Hour, inline styles only. Mail clients strip <style> blocks and
   // almost none of them load remote fonts.
@@ -57,7 +81,7 @@ function emailBody(p: Ping, link: string): string {
   <div style="max-width:480px;margin:0 auto;background:#FFFFFF;border:1px solid #ECE4D8;border-radius:12px;padding:32px;">
     <div style="font-size:20px;font-weight:700;color:#2A2521;">Aventure</div>
     <h1 style="font-size:22px;font-weight:700;color:#2A2521;margin:24px 0 8px;">A crew wants to book you</h1>
-    <p style="font-size:15px;line-height:1.5;color:#7A6E68;margin:0 0 20px;">${p.venue_name}</p>
+    <p style="font-size:15px;line-height:1.5;color:#7A6E68;margin:0 0 20px;">${esc(p.venue_name)}</p>
 
     <table style="width:100%;border-collapse:collapse;font-size:15px;color:#2A2521;">
       <tr><td style="padding:6px 0;color:#7A6E68;">When</td><td style="padding:6px 0;text-align:right;font-weight:600;">${when}</td></tr>
@@ -102,7 +126,7 @@ Deno.serve(async (req) => {
   // learns the URL can drive the matcher and mail every venue in the GTA.
   // Fails CLOSED: no secret configured means nothing runs, rather than an
   // unauthenticated endpoint that drives the matcher for anyone who finds it.
-  if (!CRON_SECRET || req.headers.get("x-cron-secret") !== CRON_SECRET) {
+  if (!CRON_SECRET || !secretMatches(req.headers.get("x-cron-secret"), CRON_SECRET)) {
     return new Response(JSON.stringify({ error: "forbidden" }), {
       status: 403,
       headers: { "Content-Type": "application/json" },
@@ -192,12 +216,16 @@ Deno.serve(async (req) => {
       rolledBack = data === true && !rbErr;
     }
 
+    // The recipient address is deliberately NOT reported. pg_net persists every
+    // response body it receives into net._http_response, so echoing it here
+    // would accumulate venue contact addresses in a table that exists to hold
+    // HTTP debugging output. venue and booking are enough to trace a delivery,
+    // and doorbell_recipient() resolves the address again on demand.
     results.push({
       request: request.id,
       matched: added ?? 0,
       venue: ping.venue_name,
       booking: ping.booking_id,
-      to: ping.recipient,
       delivery: outcome,
       ...(outcome !== "sent" ? { rolled_back: rolledBack } : {}),
     });
