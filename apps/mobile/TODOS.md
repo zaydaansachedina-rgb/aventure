@@ -59,7 +59,25 @@ No test file exists in `apps/mobile`, no runner is installed. The venue side has
 PGlite migration tests (`bun run test:db`); the mobile side has nothing. At
 minimum: the survey scorer once it exists, the money math in budget and
 settlement, and the auth guard's four-state routing.
-**P1 · L**
+
+**First deliverable, before any test is written: the two missing runners.**
+
+1. **Vitest for `apps/venue`** (and `apps/mobile` behind it). No React code in
+   this repo has ever had a runner. `repo.ts`, the Settings offerings editor, the
+   Calendar hours editor and the OTP login screen are all untested because there
+   is nothing to test them with.
+2. **A Deno test harness for `supabase/functions`.** Both edge functions are
+   untested, including two pure functions that are trivially testable the moment
+   a runner exists (`esc()` and `secretMatches()` in `dispatch-pings/index.ts`).
+
+Only the SQL layer has coverage today, and `bun run test:db` covers it well. The
+gap is everything above Postgres.
+
+This unblocks the **14 code paths v0.1.0.0 shipped uncovered** (see that release's
+coverage override: 56% AI-assessed, SQL layer 100%). Those 14 are the concrete
+first backlog for whoever picks this up, so the runners land against real work
+rather than a hello-world spec.
+**P1 · L** (Track B)
 
 ### M6. Invite links cannot open the app
 `invite-screen.tsx` shares `aventure.world/j/A7K2Q9`. The app's scheme is
@@ -88,6 +106,54 @@ lowering it.
 is no way to know whether anyone finished the survey or where a first user fell
 out of the quest flow.
 **P1 · M**
+
+### M91. A ladder of ineligible rungs never resolves, and the crew is never told
+`ping_next_venue` (`supabase/migrations/20260811000000_matcher_hardening.sql:250`)
+picks the next rung with three conditions: `status = 'offered'`,
+`venue_slot_is_free(...)`, and `venue_has_day_capacity(...)`. When nothing is
+picked, the fallback at `:268` checks only the first of the three before deciding
+the request is dead:
+
+```sql
+if not exists (
+  select 1 from public.booking_offers
+   where crew_request_id = p_crew_request_id and status = 'offered'
+) then
+  update public.crew_requests set status = 'unmatched' ...
+```
+
+So a ladder whose rungs are all still `'offered'` but all fail the slot or
+capacity re-check (the venues got booked through another path between fan-out and
+ping) is neither pinged nor marked `unmatched`. The request sits in `'matching'`
+until its `starts_at` passes. Two consequences: the crew is never told the match
+failed, and the request holds a slot in the dispatcher's oldest-50 batch
+(`supabase/functions/dispatch-pings/index.ts:130`) every minute until then, which
+for a five-weeks-out quest is five weeks. That is the head-of-line starvation the
+code at `:265` and `:419` says it is preventing.
+
+**The open question, which is why this is not already fixed.** The two states are
+not distinguishable by the predicates alone:
+
+- A rung held by `notify_after` is **not due yet**. Quiet hours are working as
+  designed, and the request must stay `'matching'`.
+- A ladder where every rung permanently fails the slot or capacity re-check is
+  **dead**, and must resolve to `'unmatched'` with the crew notified.
+
+Telling them apart needs a timeout or attempt-count policy, and nobody has chosen
+one. Candidates: give up after N ticks with no eligible rung; give up once the
+last `notify_after` has passed and nothing is eligible; give up at a fixed lead
+time before `starts_at`. Each has a different failure mode for a crew booking far
+ahead. Decide the policy first, then implement, or the implementation invents a
+product rule by accident.
+
+**Test gap.** `supabase/tests/venue-matcher-hardening.test.mjs:220-227` covers
+only the empty-ladder case (a party of 99 that no venue fits, so zero rungs are
+ever created). The ineligible-rungs case has no test, which is why this shipped.
+
+Gate: must close before Phase 1's done-definition in
+`docs/mobile-build-plan-2dev.md`, because that definition is the production
+matcher firing.
+**P1 · M** (Track A, Phase 1)
 
 ---
 

@@ -4,6 +4,19 @@ Migrations live in `supabase/migrations/`, derived from the venue screens (V0–
 and `docs/venue-workflow.md`. Apply in filename order (`supabase db reset` or
 `supabase migration up`).
 
+**Naming a new one: check the last file, do not trust the date.** Filename order
+is the only thing that governs when a migration runs, and the existing prefixes
+run ahead of real time (they reach `20260815000000`). Stamping a new file with
+today's true date therefore sorts it *before* migrations that are already applied,
+so it never runs in the right place. Run `ls supabase/migrations/ | tail -1` and
+pick a higher prefix; go back to real dates once the calendar passes the highest
+one.
+
+**Applied migrations are immutable.** Change a shipped function by adding a new
+migration with `create or replace`, the way `…20260811000000_matcher_hardening.sql`
+replaces `…20260808000000_matcher.sql`. Editing the original leaves the live
+database on the old definition with nothing recording the divergence.
+
 ## Migration order
 
 | File | Holds |
