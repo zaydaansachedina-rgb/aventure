@@ -74,6 +74,15 @@ Nothing catches a render throw. One bad row from a query that finally goes live
 white-screens the app with no recovery path.
 **P1 · S**
 
+### M90. No UGC moderation, and it is a hard store gate
+Crew chat (M12, M34) and photo dump (M67) make this a user-generated-content app.
+App Store Guideline 1.2 then requires, as a review gate: a method for filtering
+objectionable material, a way to report offensive content with timely response,
+the ability to block abusive users, and published developer contact information.
+None of it exists. The audience starting at 16 raises the bar rather than
+lowering it.
+**P1 · M** (Track B, Phase 2)
+
 ### M8. No analytics, no crash reporting
 `docs/product-spec.md` §11 names PostHog and Sentry. Neither is installed. There
 is no way to know whether anyone finished the survey or where a first user fell
