@@ -211,6 +211,62 @@ need a join through the crew's own request rather than a blanket published filte
 **Priority:** P3
 **Depends on:** A decision about whether venue pricing is public.
 
+### Login shows two error styles for one field
+
+**What:** Empty email renders the app's own styled message. A malformed address
+renders the browser's native grey tooltip, which also covers the "Email me a
+code" button and vanishes on blur. Same field, same failure class, two unrelated
+presentations.
+
+**Why:** Small, but it is the first screen a venue ever sees, and the native
+tooltip is the one that looks like the app broke rather than like the input was
+wrong.
+
+**Context:** Found by /qa 2026-08-05. Validation itself is correct: no OTP
+request is issued for a malformed address, so a typo cannot burn a send.
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** None.
+
+### RLS policies re-evaluate auth.uid() per row
+
+**What:** `venues_select`, `venues_insert`, `venues_update` and policies on
+`crew_members`, `profiles`, `personality_profiles`, `personality_answers` call
+`auth.uid()` per row instead of `(select auth.uid())`.
+
+**Why:** Irrelevant at five venues, real at scale. Flagged by the Supabase
+performance advisor (`auth_rls_initplan`).
+
+**Context:** Found by /qa 2026-08-05. This touches the core security boundary,
+so it needs PGlite coverage proving the policies still deny cross-venue access
+in the same change. Not a quick edit.
+
+**Effort:** M
+**Priority:** P3
+**Depends on:** None.
+
+### Do NOT revoke anon EXECUTE on owns_venue
+
+**What:** The Supabase security advisor flags `public.owns_venue` and
+`public.is_crew_member` as SECURITY DEFINER functions callable by `anon`. The
+obvious fix is to revoke EXECUTE, matching what 20260809000000 did for the
+publication helpers.
+
+**Why this is recorded as a non-fix:** Both functions are called from inside RLS
+policies (`availability_hours_all` among others). RLS is evaluated as the
+querying role, so revoking EXECUTE from anon converts today's clean empty result
+into a `42501` error for any anon query touching those tables, including paths
+the public doorbell depends on. Both already pin `search_path=public` and both
+return false for anon, so the finding has no impact to trade away.
+
+**Context:** Found and deliberately declined by /qa 2026-08-05. Written down so
+the next person reading the advisor does not "fix" it and break the doorbell.
+
+**Effort:** n/a
+**Priority:** n/a — do not action without a doorbell regression test.
+**Depends on:** A test proving the public doorbell survives it.
+
 ## Completed
 
 ### Availability editing wired to `availability_hours` — done 2026-08-13
