@@ -15,6 +15,9 @@
 //   5. An exhausted ladder marks the request unmatched rather than looking
 //      indistinguishable from one still working.
 //   6. An expired window reports 'expired', not 'already_answered'.
+//   7. An active offering cannot be stripped of its last price, which would make
+//      it total zero and therefore outrank every priced venue.
+//   8. A zero-total offering is not put on a ladder even when one exists.
 //
 // Run from the repo root: bun run test:db
 import { PGlite } from "@electric-sql/pglite";
@@ -246,6 +249,119 @@ const { rows: out6b } = await db.query(
 );
 check("6b. a swept booking still reports expired, not already_answered",
   out6b[0]?.outcome === "expired", out6b[0]?.outcome);
+
+// --- 7. An active offering cannot lose its last price ---------------------------
+// 20260814000000_create_offering_rpc closed the CREATE path into the unpriced
+// state and left the EDIT path open. An offering with no active price items
+// totals zero, and the matcher ranks cheapest first, so it would have outranked
+// every honestly priced venue and taken bookings for nothing.
+const G = await venue({ name: "Guarded", price: 15000 });
+
+const { rows: gFirst } = await db.query(
+  `select id from public.offering_price_items where offering_id = $1`,
+  [G.offeringId],
+);
+
+let lastPriceRefused = false;
+try {
+  await db.query(`update public.offering_price_items set is_active = false where id = $1`, [
+    gFirst[0].id,
+  ]);
+} catch (e) {
+  lastPriceRefused = e?.code === "23514";
+}
+check("7. deactivating the only price on an active offering is refused", lastPriceRefused);
+
+// A second line makes the first one removable again. Removing a price is normal
+// venue work; only removing the LAST one is the hazard.
+await db.query(
+  `insert into public.offering_price_items (offering_id, name, amount_cents, basis)
+   values ($1,'Shoe rental',500,'per_person')`,
+  [G.offeringId],
+);
+const { rows: gExtra } = await db.query(
+  `select id from public.offering_price_items where offering_id = $1 and name = 'Shoe rental'`,
+  [G.offeringId],
+);
+let notLastComesOff = true;
+try {
+  await db.query(`update public.offering_price_items set is_active = false where id = $1`, [
+    gExtra[0].id,
+  ]);
+} catch (e) {
+  notLastComesOff = false;
+  check("7b. a price that is not the last one still comes off", false, `${e?.code}`);
+}
+if (notLastComesOff) check("7b. a price that is not the last one still comes off", true);
+
+// The guard has to be statement-level. A per-row version counts the OTHER rows,
+// and Postgres does not show a statement its own in-progress changes, so every
+// row in a bulk update sees all its siblings still active and lets itself
+// through. This is the one PostgREST call that walks around a row-level guard.
+await db.query(
+  `insert into public.offering_price_items (offering_id, name, amount_cents, basis)
+   values ($1,'Locker',300,'per_person')`,
+  [G.offeringId],
+);
+let bulkRefused = false;
+try {
+  await db.query(`update public.offering_price_items set is_active = false where offering_id = $1`, [
+    G.offeringId,
+  ]);
+} catch (e) {
+  bulkRefused = e?.code === "23514";
+}
+check("7c. one bulk update cannot strip every price at once", bulkRefused);
+
+// Moving the last line to another offering strips the one it left, which a
+// guard keyed only on the new offering_id never looks at.
+const H = await venue({ name: "Donor", price: 9000 });
+const { rows: hOnly } = await db.query(
+  `select id from public.offering_price_items where offering_id = $1 and is_active`,
+  [H.offeringId],
+);
+let moveRefused = false;
+try {
+  await db.query(`update public.offering_price_items set offering_id = $1 where id = $2`, [
+    G.offeringId,
+    hOnly[0].id,
+  ]);
+} catch (e) {
+  moveRefused = e?.code === "23514";
+}
+check("7d. moving the last price to another offering is refused too", moveRefused);
+
+// --- 8. A zero-total offering is never put on a ladder --------------------------
+// The trigger deliberately lets an INACTIVE offering be stripped: it cannot be
+// matched, so unpricing it is not a booking hazard, and refusing would leave the
+// owner unable to tidy something they have retired. That makes
+// "deactivate, unprice, reactivate" a legal sequence that still lands on an
+// active offering totalling zero. The matcher filter is what makes it harmless,
+// which is why both guards exist.
+await db.query(`update public.offerings set is_active = false where id = $1`, [G.offeringId]);
+await db.query(`update public.offering_price_items set is_active = false where offering_id = $1`, [
+  G.offeringId,
+]);
+await db.query(`update public.offerings set is_active = true where id = $1`, [G.offeringId]);
+
+const { rows: gTotal } = await db.query(
+  `select (public.compute_offering_total($1, 4)).total_cents as t`,
+  [G.offeringId],
+);
+check("8. the stripped offering really does total zero", gTotal[0].t === 0, `${gTotal[0].t}`);
+
+const REQ8 = await newRequest(4);
+await db.query(`select public.match_crew_request($1)`, [REQ8]);
+const { rows: onLadder8 } = await db.query(
+  `select count(*)::int as n from public.booking_offers
+    where crew_request_id = $1 and venue_id = $2`,
+  [REQ8, G.venueId],
+);
+check(
+  "8b. a zero-total offering is not put on the ladder, cheapest or not",
+  onLadder8[0].n === 0,
+  `${onLadder8[0].n} rungs`,
+);
 
 // --- Roles ----------------------------------------------------------------------
 await db.exec(`set role service_role`);

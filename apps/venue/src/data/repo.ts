@@ -623,13 +623,27 @@ export async function updatePriceItem(id: string, patch: PriceItemPatch): Promis
  * compute_offering_total already ignores inactive items, so this removes it from
  * every price the crew sees. Keeping the row means a booking taken last week can
  * still be explained by the prices that were live when it was taken.
+ *
+ * Removing the LAST active line is refused by trg_offering_keeps_a_price
+ * (20260816000000). An active offering with no active price totals zero, and the
+ * matcher ranks cheapest first, so that offering would outrank every honestly
+ * priced venue and take bookings for nothing. Same division of labour as
+ * assertPriceItem above: the trigger is the guarantee, this is the sentence the
+ * owner reads.
  */
 export async function removePriceItem(id: string): Promise<void> {
   const { error } = await supabase
     .from("offering_price_items")
     .update({ is_active: false })
     .eq("id", id);
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (error.code === "23514") {
+      throw new Error(
+        "This is the only price on this experience. Add the new price first, or turn the experience off instead.",
+      );
+    }
+    throw new Error(error.message);
+  }
 }
 
 /**
