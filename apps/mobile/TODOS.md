@@ -715,11 +715,33 @@ move and gives no build-time guarantee the two stay in sync.
 
 ## L. Environment and hygiene
 
-### M85. `.env` has a mangled DB URL
-`docs/auth-status.md` records it: `SUPABASE_DB_URL` in `apps/mobile/.env` has a
-garbled host. Correct value is in that file, using the `aws-1-us-east-2` pooler
-on 6543. The `aws-0` pooler does not have this tenant.
-**P2 · S**
+### M85. ~~`.env` has a mangled DB URL~~ — misdiagnosed, actually a pooler mode. FIXED 2026-08-05
+The host was never garbled. `apps/mobile/.env` held
+`postgres.fekzpwzyheonjvzlhdoz@aws-1-us-east-2.pooler.supabase.com`, which is
+byte-identical to the string the dashboard hands out. Ref correct, host correct.
+
+The real defect was the **port**: `.env` used **6543** where it needed **5432**.
+Those are two different Supavisor modes, not a typo.
+
+- **6543, transaction mode.** A connection is taken per transaction and returned
+  on commit. Fine for `scripts/deploy-migration.mjs`, which is why
+  `docs/auth-status.md:22` recorded it as the "working connection" and why the
+  error stayed hidden for a month.
+- **5432, session mode.** Holds a real session. Required by anything needing
+  session state, `pg_dump` above all.
+
+The consequence was not a broken script, it was **no backups**. `supabase db
+dump` against 6543 cannot work, so the only route to a restore point was closed
+and nobody knew, on a free-tier project that has no automated backups either.
+Found on 2026-08-05 while taking the pre-M92 dump.
+
+Fixed by changing the port only, leaving the credential untouched.
+`docs/auth-status.md` lines 22-23 and 42-43 corrected to match.
+
+**Lesson worth keeping:** "it connects" is not "it is configured correctly." The
+value was verified against one consumer and written down as correct for all of
+them.
+**DONE**
 
 ### M86. No env validation at startup
 A missing or wrong `EXPO_PUBLIC_SUPABASE_URL` surfaces as a network error inside
