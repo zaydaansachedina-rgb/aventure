@@ -204,7 +204,29 @@ Nothing in the repo warns against it today.
 Gate: must close before a second developer clones. It is not a code defect, it is
 a tooling-state defect that makes the documented workflow fail on their first
 command.
-**P0 · M** (Track A, Phase 0)
+
+**RECONCILED 2026-08-05.** Took the `supabase migration repair` path rather than
+hand-writing rows, so the row format comes from the CLI itself. 35 files marked
+`applied`, the 21 orphan rows marked `reverted` (which deletes them), and
+`20260816000000_offering_must_keep_a_price` deliberately left pending because it
+is genuinely unapplied. Verified two ways: `supabase migration list` shows 35
+matched / 1 pending / 0 orphans, and a direct count confirms 35 rows spanning
+`20260626115900` to `20260815000000`.
+
+A `pg_dump` of schema, data and roles was taken first and stored off-machine.
+Note the backup was only possible after fixing [M85], which had the wrong pooler
+port: `pg_dump` cannot use transaction mode, so until that was corrected there
+was no way to back this project up at all.
+
+Root cause is closed too. `scripts/deploy-migration.mjs` now writes its ledger
+row inside the same transaction as the DDL, refuses a version that is already
+recorded, and has a `--dry-run` that rehearses against the live schema and rolls
+back. A migration that applies without recording itself is no longer a state this
+repo can produce.
+
+Not done here, tracked separately: the free-tier project still has no automated
+backups. Every restore point is a manual dump someone has to remember to take.
+**DONE**
 
 ---
 
