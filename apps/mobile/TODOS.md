@@ -42,7 +42,7 @@ under the icon on the home screen, and shipping the scaffold string would have
 been a visible bug.
 **DONE**
 
-### M2. ~~No EAS Build config~~ — CONFIG DONE 2026-08-05, project not yet created
+### M2. ~~No EAS Build config~~ — DONE 2026-08-06
 `apps/mobile/eas.json` exists with development / preview / production profiles,
 and `expo-dev-client` is installed. `npx expo-doctor` passes 18/18.
 
@@ -60,30 +60,40 @@ Four things the first draft missed, all caught in review and fixed:
 4. `expo` was a patch behind what the SDK expected, a known EAS build-failure
    cause.
 
-**Still open:** the EAS project itself is NOT created. `eas init` would silently
-attach it to whichever Expo account is logged in, and if that is a personal
-account the second developer cannot download builds at all. Ownership is a
-deliberate decision, tracked as **M96**.
+A fifth thing was caught later, in review, and is the reason a build config that
+passes `expo-doctor` can still ship a dead app: `EXPO_PUBLIC_*` variables are
+inlined at build time and reach EAS through the uploaded project, but `.env` is
+gitignored and therefore never uploaded. Every profile now names an
+`environment`, and the variables live on the EAS server. Setup is in
+`apps/mobile/AGENTS.md`.
+
+The EAS project itself is created and owned by the organization: see M96.
 
 Reasoning for every `eas.json` choice is in `apps/mobile/AGENTS.md`, because
 `eas.json` is strict JSON and cannot carry comments.
-**MOSTLY DONE** (blocked on M96)
+**DONE**
 
-### M96. The EAS project does not exist yet, and who owns it is a real decision
-`eas init` attaches the project to whichever Expo account is logged in and writes
-`extra.eas.projectId` into `app.json`. Run it without thinking and the project
-lands under a personal account, where the second developer cannot download builds
-at all. That is the exact failure this whole item exists to prevent: a
-Windows-only developer whose only path to a running app is an EAS install URL.
+### M96. ~~The EAS project does not exist yet, and who owns it is a real decision~~ — DONE 2026-08-05
+Resolved in favour of an organization. `eas init` bound the project to
+`@aventure.world/aventure`, and `extra.eas.projectId` in `app.json` is
+`94dc434c-80c1-4ddc-af43-6c3f1d285834`.
 
-The decision is personal account versus Expo organization. An organization is the
-only shape where a teammate holds their own login rather than borrowing
-credentials, and moving a project between accounts later is disruptive because the
-`projectId` and the update URL are tied to it.
+An organization is the only shape where a teammate holds their own login instead
+of borrowing credentials, and the `projectId` and update URL are tied to the
+account, so moving later is disruptive. A personal account would have reproduced
+the exact failure this item existed to prevent: a Windows-only developer whose
+only path to a running app is an EAS install URL they cannot reach.
 
-Blocks the second half of M2. Nothing else in Phase 1 depends on it, so it does
-not block schema work.
-**P0 · S** (Track A, Phase 1)
+The risk turned out to be sharper than written. This login holds **two** owner
+accounts, `aventureworld` and `aventure.world`, so `eas init` had a real chance of
+silently picking the wrong one. `owner` is now committed in `app.json`, which is
+what makes the binding reproducible rather than a property of whoever ran the
+command.
+
+`eas.json` also gained `cli.version >= 21.6.0` — the version observed working
+here, and how two developers stay on one CLI now that `eas-cli` is deliberately
+not a project dependency.
+**DONE**
 
 ### M3. No EAS Update (OTA)
 Already tracked in the root `TODOS.md` as P2. Restating here because it is a

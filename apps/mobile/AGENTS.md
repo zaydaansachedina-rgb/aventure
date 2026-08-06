@@ -72,6 +72,44 @@ build fakes.
 - **`developmentClient: true` on `development`** — pairs with the
   `expo-dev-client` dependency. Without both, the build cannot attach to a Metro
   bundler and the dev menu never appears.
+- **`environment` on all three profiles** — see the next section. EAS infers a
+  default that happens to match these three, but the inference is not documented
+  as stable and the failure it produces is silent.
+
+## Your `.env` does not travel to EAS. Set the variables on the server.
+
+`src/lib/supabase.ts:26` throws at module scope if `EXPO_PUBLIC_SUPABASE_URL` or
+`EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is missing. That module is reached from the
+root layout, so a build without them installs fine and then dies before the first
+frame, showing a message that tells you to copy `.env.example` to `.env` — advice
+you cannot act on, because you are holding a phone.
+
+The reason it happens: `EXPO_PUBLIC_*` variables are **inlined into the bundle at
+build time**, not read on the device. On your machine they come from
+`apps/mobile/.env`. EAS Build gets its copy of the project by honouring
+`.gitignore`, and the root `.gitignore` ignores `.env`, so the one file the build
+needs is the one file that never arrives. Nothing warns you. The build goes green.
+
+Set them once per environment instead:
+
+```
+npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_URL \
+  --value https://<ref>.supabase.co --environment development --visibility plaintext
+npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY \
+  --value <publishable-key> --environment development --visibility plaintext
+```
+
+Repeat for `--environment preview` and `--environment production`. Variables do
+not carry across environments; a value set only on `development` leaves a preview
+build in exactly the same crash. Verify with
+`npx eas-cli@latest env:list --environment development`.
+
+`plaintext` is the right visibility here and not a shortcut. These two values are
+inlined into the JavaScript bundle by design, so anyone holding the APK can read
+them either way — `.env.example` says so directly. RLS is the security boundary,
+not key secrecy. Anything WITHOUT the `EXPO_PUBLIC_` prefix (the service role key,
+the database URL) is a real secret, must never be given that prefix, and has no
+business in a client build at all.
 
 ## `blockedPermissions` is doing real work — do not delete it
 

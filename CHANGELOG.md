@@ -49,6 +49,15 @@ had ever run on hardware.
   today (M67, M68), but video is a plausible extension of both and a permission
   is cheap to keep and awkward to add back after a release.
 
+- **EAS builds can reach Supabase.** Caught in review, and it would have wasted
+  the first build: `EXPO_PUBLIC_*` values are inlined into the bundle at build
+  time, and EAS assembles its copy of the project by honouring `.gitignore` —
+  which ignores `.env`. The one file the build needs was the one file that never
+  arrived. Nothing warned, the build went green, and the app threw before the
+  first frame with a message telling you to copy `.env.example` to `.env`, which
+  is not advice you can follow on a phone. Each profile now names an
+  `environment` and the values live on the EAS server.
+
 - **`eas.json` pins a CLI floor** of 21.6.0, the version observed working, which
   is how two developers stay on one CLI now that it is deliberately not a project
   dependency. Adding `eas-cli` to `package.json` does fix `npx eas`, and was
