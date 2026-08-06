@@ -73,6 +73,25 @@ build fakes.
   `expo-dev-client` dependency. Without both, the build cannot attach to a Metro
   bundler and the dev menu never appears.
 
+## `blockedPermissions` is doing real work — do not delete it
+
+`app.json` blocks `android.permission.READ_MEDIA_AUDIO`. That permission grants
+read access to every audio file on the device, and nothing in this app plays,
+records or reads audio. `expo-media-library` requests it for all callers
+regardless of what they use, so it arrived as a plugin default, not a decision.
+
+Deleting it from `android.permissions` is not enough and will not hold.
+`withPermissions` **unions** whatever a config plugin asks for into that array
+(`@expo/config-plugins/build/android/Permissions.js`), so the array is a floor,
+not a ceiling: the next `expo prebuild` after a plugin update puts the permission
+straight back, and nothing warns you. `blockedPermissions` is the only field that
+enforces removal — it emits `tools:node="remove"` into the merged manifest, which
+strips the permission even when a dependency declares it.
+
+The cost of getting this wrong is not a build failure. It is a Play Store
+listing that tells a nineteen-year-old the app wants their music library, at the
+install prompt, before they have seen a single screen.
+
 # NEVER run `supabase db reset` against the live project
 
 It drops every table and replays the migrations from scratch. Against production
