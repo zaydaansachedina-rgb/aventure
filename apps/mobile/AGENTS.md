@@ -10,6 +10,29 @@ looks right and does not run.
 
 # Building this app
 
+## Run the CLI as `eas-cli`, not `eas`
+
+```
+npx eas-cli@latest login
+npx eas-cli@latest build -p android --profile development
+```
+
+**`npx eas <anything>` fails** with `could not determine executable to run`. The
+package is `eas-cli` and the binary inside it is `eas`, so npx searches for a
+package called `eas` and finds nothing. The error names neither package, which
+makes it look like a broken install rather than a wrong command.
+
+Do NOT fix this by adding `eas-cli` to `package.json`. It resolves `npx eas`, and
+`expo-doctor` then fails with "EAS CLI should not be installed in your project."
+Expo wants it global or via npx. That was tried on 2026-08-05 and reverted.
+
+Version drift between two developers is handled instead by `cli.version` in
+`eas.json`, which is the mechanism Expo intends for exactly this.
+
+`npx eas-cli@latest` re-downloads if npm's cache is cold, which took over seven
+minutes on one Windows machine. It is not hung. `npm install -g eas-cli` avoids
+the wait.
+
 **`eas build --platform ios` before the Apple Developer account clears drops you
 into an unexplained credentials prompt.** It does not say "you need a paid Apple
 Developer account." It asks for credentials it cannot obtain and waits. If you
