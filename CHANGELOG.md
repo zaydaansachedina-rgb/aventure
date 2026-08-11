@@ -7,6 +7,64 @@ the version in `VERSION` follows [Semantic Versioning](https://semver.org/).
 
 Versioning begins at 0.1.0. Work before this entry lives in git history only.
 
+## [0.1.1.0] - 2026-08-06
+
+The app can be built. Until now every build was Expo Go, which cannot load
+`expo-secure-store`, `expo-notifications` or `expo-media-library` — three modules
+the app already depends on. Nothing that touches the keychain or the camera roll
+had ever run on hardware.
+
+- **The app has a bundle identifier.** `world.aventure.app` on both platforms,
+  reverse-DNS of a domain tied to the registered entity. This is a one-way door:
+  changing it after the first store submission means a new listing and a download
+  history that starts at zero. The Expo `slug` and `name` were still the
+  scaffold's `aventure-app`, and `name` is the label under the icon on the home
+  screen — that one would have shipped as a visible bug.
+
+- **EAS Build is configured**, with development, preview and production profiles.
+  Development and preview build APKs rather than app bundles, because an `.aab`
+  cannot be sideloaded and the whole point of internal distribution here is that a
+  Windows-only developer installs from a URL. `expo-notifications` and
+  `expo-media-library` were dependencies but not registered plugins, so their
+  permission strings never reached the native project at all. `npx expo-doctor`
+  passes 18/18.
+
+- **The EAS project belongs to an organization, not a person.** `eas init`
+  attaches to whichever account is logged in, and this login holds two owner
+  accounts with near-identical names, so it could have picked the wrong one
+  silently. `owner` is now committed. A project under a personal account is the
+  exact failure this work exists to prevent: the second developer's only route to
+  a running app is an EAS install URL, and they cannot download one from an
+  account they are not on.
+
+- **The app no longer asks for your music library.**
+  `android.permission.READ_MEDIA_AUDIO` grants read access to every audio file on
+  the device. `expo-media-library` requests it for every caller regardless of use,
+  and this app has no audio feature — it arrived as a plugin default, not a
+  decision. Removing it from `android.permissions` would not have held, because
+  Expo unions plugin-requested permissions into that array and the next prebuild
+  puts it back without warning. It is in `blockedPermissions` instead, which
+  strips it from the merged manifest even when a dependency declares it.
+  `READ_MEDIA_VIDEO` stays. The media features on the roadmap are photo-shaped
+  today (M67, M68), but video is a plausible extension of both and a permission
+  is cheap to keep and awkward to add back after a release.
+
+- **EAS builds can reach Supabase.** Caught in review, and it would have wasted
+  the first build: `EXPO_PUBLIC_*` values are inlined into the bundle at build
+  time, and EAS assembles its copy of the project by honouring `.gitignore` —
+  which ignores `.env`. The one file the build needs was the one file that never
+  arrived. Nothing warned, the build went green, and the app threw before the
+  first frame with a message telling you to copy `.env.example` to `.env`, which
+  is not advice you can follow on a phone. Each profile now names an
+  `environment` and the values live on the EAS server.
+
+- **`eas.json` pins a CLI floor** of 21.6.0, the version observed working, which
+  is how two developers stay on one CLI now that it is deliberately not a project
+  dependency. Adding `eas-cli` to `package.json` does fix `npx eas`, and was
+  tried and reverted — `expo-doctor` rejects it outright. The real fix is
+  invoking `npx eas-cli`, now written down along with why the obvious workaround
+  is wrong.
+
 ## [0.1.0.2] - 2026-08-05
 
 Onboarding repairs. A second developer starts soon, on Windows, with no Apple

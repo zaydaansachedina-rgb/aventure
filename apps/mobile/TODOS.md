@@ -29,18 +29,71 @@ Effort key: **S** under a day, **M** one to three days, **L** more than three.
 
 ## A. Ship blockers (infrastructure that does not exist)
 
-### M1. No bundle identifier or package name
-`app.json` has no `ios.bundleIdentifier` and no `android.package`. Neither store
-build can be produced without them, and changing a bundle id after first submit
-means a new app listing.
-**P0 · S**
+### M1. ~~No bundle identifier or package name~~ — DONE 2026-08-05
+`ios.bundleIdentifier` and `android.package` are both `world.aventure.app`.
+Reverse-DNS of `aventure.world`, a domain tied to the registered entity Aventure
+World. Chosen deliberately because changing it after first store submit means a
+new app listing and a lost download history.
 
-### M2. No EAS Build config
-There is no `eas.json` anywhere in the repo. Every build so far has been Expo Go,
-which cannot load the native modules the app already depends on
-(`expo-secure-store`, `expo-notifications`, `expo-media-library`). A development
-build is needed before any of those can be tested on hardware.
-**P0 · M**
+Also renamed the Expo `slug` from the scaffold's `aventure-app` to `aventure`,
+because the slug becomes the EAS project identity and is awkward to change once a
+project exists. `name` went from `aventure-app` to `Aventure`: it is the label
+under the icon on the home screen, and shipping the scaffold string would have
+been a visible bug.
+**DONE**
+
+### M2. ~~No EAS Build config~~ — DONE 2026-08-06
+`apps/mobile/eas.json` exists with development / preview / production profiles,
+and `expo-dev-client` is installed. `npx expo-doctor` passes 18/18.
+
+Four things the first draft missed, all caught in review and fixed:
+
+1. `cli.appVersionSource: "remote"` was absent. It is in EAS's own default
+   template and newer CLI versions warn or refuse without it.
+2. `android.buildType` was unset, which resolves to `app-bundle`. An `.aab`
+   cannot be sideloaded, so internal distribution would have produced a file the
+   Windows-only developer could not install. Now `apk` on development and
+   preview.
+3. `expo-notifications` and `expo-media-library` were dependencies but not
+   plugins, so their entitlements and permission strings never reached the native
+   project. Both are now registered, with real photo-library permission copy.
+4. `expo` was a patch behind what the SDK expected, a known EAS build-failure
+   cause.
+
+A fifth thing was caught later, in review, and is the reason a build config that
+passes `expo-doctor` can still ship a dead app: `EXPO_PUBLIC_*` variables are
+inlined at build time and reach EAS through the uploaded project, but `.env` is
+gitignored and therefore never uploaded. Every profile now names an
+`environment`, and the variables live on the EAS server. Setup is in
+`apps/mobile/AGENTS.md`.
+
+The EAS project itself is created and owned by the organization: see M96.
+
+Reasoning for every `eas.json` choice is in `apps/mobile/AGENTS.md`, because
+`eas.json` is strict JSON and cannot carry comments.
+**DONE**
+
+### M96. ~~The EAS project does not exist yet, and who owns it is a real decision~~ — DONE 2026-08-05
+Resolved in favour of an organization. `eas init` bound the project to
+`@aventure.world/aventure`, and `extra.eas.projectId` in `app.json` is
+`94dc434c-80c1-4ddc-af43-6c3f1d285834`.
+
+An organization is the only shape where a teammate holds their own login instead
+of borrowing credentials, and the `projectId` and update URL are tied to the
+account, so moving later is disruptive. A personal account would have reproduced
+the exact failure this item existed to prevent: a Windows-only developer whose
+only path to a running app is an EAS install URL they cannot reach.
+
+The risk turned out to be sharper than written. This login holds **two** owner
+accounts, `aventureworld` and `aventure.world`, so `eas init` had a real chance of
+silently picking the wrong one. `owner` is now committed in `app.json`, which is
+what makes the binding reproducible rather than a property of whoever ran the
+command.
+
+`eas.json` also gained `cli.version >= 21.6.0` — the version observed working
+here, and how two developers stay on one CLI now that `eas-cli` is deliberately
+not a project dependency.
+**DONE**
 
 ### M3. No EAS Update (OTA)
 Already tracked in the root `TODOS.md` as P2. Restating here because it is a
