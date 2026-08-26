@@ -10,7 +10,7 @@ import { commandsFor } from "./match.ts";
 const here = import.meta.dirname;
 const plan = YAML.parse(fs.readFileSync(path.join(here, "plan.yaml"), "utf8"));
 const commands = YAML.parse(fs.readFileSync(path.join(here, "commands.yaml"), "utf8"));
-const done = doneIds("C:\\Users\\rizsa\\aventure");
+const done = doneIds(path.resolve(here, ".."));
 
 const out = pick(plan, done);
 const ready = out.ready.map((r) => ({ ...r, ...commandsFor(plan[r.id], commands) }));
