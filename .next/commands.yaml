@@ -1,0 +1,251 @@
+# gstack commands vs work-item shape.
+# Every entry derives from the "## When to invoke this skill" section of
+# C:\Users\rizsa\.claude\skills\<name>\SKILL.md. 56 commands, all accounted for.
+#
+# match_semantics: any — a command matches an item when ANY one of its when_*
+# keys is satisfied. Rules evaluate in declaration order and the list is never
+# truncated: every matching command is emitted.
+#
+# checkpoint: true marks a command the human reviews after. The matcher emits the
+# FIRST matched checkpoint as the item's own stop_after field. stop_after is now
+# an output on the item, never a key on a rule.
+
+match_semantics: any
+
+predictable:
+
+  autoplan:
+    when_effort: [M, L]
+    checkpoint: true
+    source: >-
+      "Use when asked to 'auto review', 'autoplan', 'run all reviews', 'review this
+      plan automatically', or 'make the decisions for me'."
+    note: >-
+      The effort trigger is not from the SKILL.md, which triggers on the request,
+      not on the size of the work. Set by hand.
+
+  cso:
+    when_desc_contains: [security, threat, vulnerability, OWASP, pentest, secret, supply chain, escrow, payment, token, forgery, RLS]
+    when_note_contains: [security, threat, vulnerability, OWASP, pentest]
+    when_constraint_contains: [RLS, auth, authenticated, security, escrow, token, forgery, policy]
+    source: >-
+      "Use when: 'security audit', 'threat model', 'pentest review', 'OWASP',
+      'CSO review'."
+    note: >-
+      Neither vocabulary list is from the SKILL.md; both were set by hand to match
+      how this plan's descs and constraints are actually worded. "payment" and
+      "permission" were removed from the constraint list because they matched M65
+      (a realtime helper listing "waiting-room payments" as a consumer) and M62
+      (an Expo notification permission dialog, not access control).
+
+  careful:
+    when_files: [supabase/migrations]
+    source: >-
+      "Warns before rm -rf, DROP TABLE, force-push, git reset --hard, kubectl
+      delete, and similar destructive operations. ... Use when touching prod,
+      debugging live systems, or working in a shared environment."
+
+  investigate:
+    when_desc_contains: [bug, broken, error, debug, root cause]
+    source: >-
+      "Use when asked to 'debug this', 'fix this bug', 'why is this broken',
+      'investigate this error', or 'root cause analysis'."
+
+  benchmark:
+    when_desc_contains: [performance, page speed, web vitals, bundle size, load time]
+    source: >-
+      "Use when: 'performance', 'benchmark', 'page speed', 'lighthouse',
+      'web vitals', 'bundle size', 'load time'."
+
+  office-hours:
+    when_constraint_contains: [decision, worth building, brainstorm]
+    source: >-
+      "Proactively invoke this skill (do NOT answer directly) when the user
+      describes a new product idea, asks whether something is worth building,
+      wants to think through design decisions for something that doesn't exist
+      yet, or is exploring a concept before any code is written."
+
+  review:
+    when_gate: [code]
+    checkpoint: true
+    source: >-
+      "Analyzes diff against the base branch for SQL safety, LLM trust boundary
+      violations, conditional side effects, and other structural issues. Use when
+      asked to 'review this PR', 'code review', 'pre-landing review', or 'check my
+      diff'. Proactively suggest when the user is about to merge or land code
+      changes."
+
+# Not predictable from an item's shape. One line each on why.
+manual:
+  - name: _gstack-command
+    reason: >-
+      Router. "Use when you invoke gstack without a specific skill" is a fact about
+      the request, not about the item.
+  - name: benchmark-models
+    reason: >-
+      Compares Claude, GPT and Gemini on a prompt. About model choice, not about any item.
+  - name: browse
+    reason: >-
+      A tool you drive by choice. "Use when you need to test a feature, verify a
+      deployment, dogfood a user flow."
+  - name: canary
+    reason: >-
+      Post-deploy monitoring of the live app. Fires on a deploy event, not on an item.
+  - name: codex
+    reason: >-
+      Second opinion invoked deliberately. "Use when asked to 'codex review',
+      'codex challenge', 'ask codex'."
+  - name: connect-chrome
+    reason: >-
+      Launches a browser window. "Use when asked to 'open gstack browser', 'launch browser'."
+  - name: context-restore
+    reason: >-
+      Session state. "Use when asked to 'resume', 'restore context', 'where was I'."
+  - name: context-save
+    reason: >-
+      Session state. "Use when asked to 'save progress', 'save state', 'context save'."
+  - name: design-consultation
+    reason: >-
+      Project level. "Proactively suggest when starting a new project's UI with no
+      existing design system or DESIGN.md."
+  - name: design-html
+    reason: >-
+      Consumes an approved mockup or plan. No item carries one.
+  - name: design-review
+    reason: >-
+      Audits a live site's visuals. No item in this plan ships a screen; Track A owns
+      migrations, data/, lib/ and api/.
+  - name: design-shotgun
+    reason: >-
+      Exploration you run by choice. "Standalone design exploration you can run anytime."
+  - name: devex-review
+    reason: >-
+      Project-level audit. "Proactively suggest after shipping a developer-facing feature."
+  - name: diagram
+    reason: >-
+      Artifact generation on request. "Use when asked to 'make a diagram', 'draw the
+      architecture'."
+  - name: document-generate
+    reason: >-
+      Documentation on request. "Use when asked to 'write docs', 'document this feature'."
+  - name: document-release
+    reason: >-
+      Post-ship and repo-wide. "Proactively suggest after a PR is merged or code is shipped."
+  - name: freeze
+    reason: >-
+      Session scope you choose. "When you want to scope changes to one module" is a
+      preference, not an item property.
+  - name: gstack
+    reason: >-
+      Router, same trigger text as _gstack-command.
+  - name: gstack-upgrade
+    reason: >-
+      Tooling maintenance. "Use when asked to 'upgrade gstack', 'update gstack'."
+  - name: guard
+    reason: >-
+      Bundles /freeze's directory scoping, an operator choice about session scope.
+      /careful carries the item-predictable half of the same trigger.
+  - name: health
+    reason: >-
+      Whole-repo score. "Use when: 'health check', 'code quality', 'how healthy is the
+      codebase'."
+  - name: ios-clean
+    reason: >-
+      iOS-specific. The plan has no iOS items and the repo has no Swift or SPM surface.
+  - name: ios-design-review
+    reason: >-
+      iOS-specific. Requires a real iPhone and the StateServer bridge.
+  - name: ios-fix
+    reason: >-
+      iOS-specific. "Use when /ios-qa reports a bug" — depends on an /ios-qa run, not an item.
+  - name: ios-qa
+    reason: >-
+      iOS-specific. Needs a USB-connected iPhone and Swift source to walk.
+  - name: ios-sync
+    reason: >-
+      iOS-specific. Regenerates Swift accessors after a gstack upgrade.
+  - name: land-and-deploy
+    reason: >-
+      Workflow stage. "Takes over after /ship creates the PR."
+  - name: landing-report
+    reason: >-
+      Repo-level queue snapshot. "Use when asked to 'landing report', 'what's in the queue'."
+  - name: learn
+    reason: >-
+      Cross-session learning store. "Use when asked to 'what have we learned', 'show
+      learnings'."
+  - name: make-pdf
+    reason: >-
+      Document export on request. "Use when asked to 'make a PDF', 'export to PDF'."
+  - name: open-gstack-browser
+    reason: >-
+      Launches a browser window; identical trigger text to /connect-chrome.
+  - name: pair-agent
+    reason: >-
+      Grants another agent browser access. "Use when asked to 'pair agent', 'share browser'."
+  - name: plan-ceo-review
+    reason: >-
+      Reviews a plan document's scope and ambition, not a single work item.
+  - name: plan-design-review
+    reason: >-
+      Reviews a plan's UI/UX before implementation. Operates on the plan, not an item.
+  - name: plan-devex-review
+    reason: >-
+      Reviews a plan for developer-facing products such as APIs, CLIs and SDKs.
+  - name: plan-eng-review
+    reason: >-
+      Reviews a plan's architecture, "when the user has a plan or design doc and is about
+      to start coding."
+  - name: plan-tune
+    reason: >-
+      Configures gstack's own question behaviour. "Use when asked to 'tune questions',
+      'stop asking me that'."
+  - name: qa
+    reason: >-
+      Tests a running web application by URL. No item names a URL, and no item in this
+      plan ships a screen.
+  - name: qa-only
+    reason: >-
+      Same as /qa, report only. "Use when asked to 'just report bugs', 'qa report only'."
+  - name: retro
+    reason: >-
+      Time-boxed and team-wide. "Proactively suggest at the end of a work week or sprint."
+  - name: scrape
+    reason: >-
+      Pulls data from a page. "Use when asked to 'scrape', 'get data from', 'extract from'."
+  - name: setup-browser-cookies
+    reason: >-
+      One-time browser setup. "Use before QA testing authenticated pages."
+  - name: setup-deploy
+    reason: >-
+      One-time project configuration. "Writes the configuration to CLAUDE.md so all future
+      deploys are automatic."
+  - name: setup-gbrain
+    reason: >-
+      One-time machine setup. "One command from zero to 'gbrain is running'."
+  - name: ship
+    reason: >-
+      Acts on a branch and a VERSION slot, not on one item. "Use when asked to 'ship',
+      'push to main', 'create a PR'."
+  - name: skillify
+    reason: >-
+      Depends on a prior /scrape run in the conversation. "Walks back through the
+      conversation."
+  - name: spec
+    reason: >-
+      Creates backlog items rather than consuming one. "Use when asked to 'spec this out',
+      'file an issue', 'turn this into a backlog item'."
+  - name: sync-gbrain
+    reason: >-
+      Re-indexes the repo. "Use when: 'sync gbrain', 'refresh gbrain', 're-index this repo'."
+  - name: unfreeze
+    reason: >-
+      Clears a session boundary. "Use when you want to widen edit scope without ending the
+      session."
+
+# when_effort is now used by the autoplan rule, set by hand rather than from a
+# SKILL.md - not one of the 56 files triggers on the size of a piece of work.
+# Still unused:
+#   when_gate: [human] - the three human gates here are enrollment, survey runs and a
+#     policy choice; no skill's trigger text covers that set.
+unused_keys: [when_gate_human]

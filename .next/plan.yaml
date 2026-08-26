@@ -1,0 +1,277 @@
+gates:
+  apple_enrollment:
+    desc: Apple Developer enrollment, D-U-N-S lead time
+    done: 0
+    needed: 1
+  paper_surveys:
+    desc: paper survey runs with real 16-25 users
+    done: 1
+    needed: 3
+  ladder_policy:
+    desc: choose timeout or attempt-count policy
+    done: 0
+    needed: 1
+
+M1:
+  desc: Bundle identifier and package name
+  priority: null
+  effort: null
+  gate: code
+  needs: []
+  files: []
+  constraints:
+    - "an afternoon of cleanup that should not wait for any of the above"
+  note: >
+    DONE 2026-08-05, per TODOS.md. Derived from git: "feat: bundle ids and EAS
+    build config (M1, M2)". No P/effort tag survives in the source, the TODOS
+    entry was rewritten as DONE.
+
+M2:
+  desc: EAS Build config, eas.json and expo-dev-client
+  priority: null
+  effort: null
+  gate: code
+  needs: []
+  files: [eas.json]
+  constraints:
+    - "until eas.json exists your teammate cannot install a build, cannot test on a device"
+    - "the one Track A item that blocks Track B, so it goes first"
+    - "nothing hardware-facing can be tested before it"
+  note: >
+    DONE 2026-08-06, per TODOS.md. Derived from git, same commit as M1. M61, M62
+    and M63 all record a documented "Needs M2" that this satisfies.
+
+M22:
+  desc: Survey saves nothing
+  priority: P0
+  effort: M
+  gate: paper_surveys
+  needs: []
+  files: []
+  constraints:
+    - "the ten-answers-to-six-traits mapping is an unmade product decision, run /office-hours before implementing"
+
+M23:
+  desc: Scoring function, 10 answers to 6 traits
+  priority: P0
+  effort: M
+  gate: code
+  needs: [M22]
+  files: []
+  constraints: []
+
+M19:
+  desc: Score-forgery hole
+  priority: P1
+  effort: M
+  gate: code
+  needs: [M22, M23]
+  files: [supabase/migrations, crew_rls.sql]
+  constraints:
+    - "crew_rls.sql:74 - the fix is a security definer RPC"
+    - "the RPC must validate the scores came from real personality_answers rows"
+
+M13:
+  desc: crew_invites table and crew join RLS gate
+  priority: P0
+  effort: M
+  gate: code
+  needs: []
+  files: [supabase/migrations, crew_rls.sql]
+  constraints:
+    - "crew_rls.sql:52 RLS join gate ships WITH invites, not after"
+    - "any authenticated user who guesses a crew UUID joins it"
+
+M14:
+  desc: crews missing columns the UI collects
+  priority: P0
+  effort: S
+  gate: code
+  needs: []
+  files: [supabase/migrations]
+  constraints: []
+
+M20:
+  desc: Apple and Google sign-in stubs
+  priority: P0
+  effort: M
+  gate: apple_enrollment
+  files: []
+  constraints:
+    - "Apple sign-in is mandatory for App Store review if any third-party sign-in ships"
+    - "start the Apple Developer account in week 1 and add your teammate to the team while approval processes"
+    - "deferred on provider config lead time, not design, AuthProviderId already includes all four"
+
+M91:
+  desc: Ineligible ladder never resolves
+  priority: P1
+  effort: M
+  gate: ladder_policy
+  files: [supabase/tests/venue-matcher-hardening.test.mjs]
+  constraints:
+    - "decision: timeout or attempt-count policy, nobody has chosen one"
+    - "decide the policy first, then implement, or the implementation invents a product rule by accident"
+    - "must close before Phase 1's done-definition, because that definition is the production matcher firing"
+    - "test gap: venue-matcher-hardening.test.mjs:220-227 covers only the empty-ladder case"
+
+M15:
+  desc: crew_requests missing budget and chosen option
+  priority: P0
+  effort: M
+  gate: code
+  needs: []
+  files: [supabase/migrations]
+  constraints:
+    - "the filter must compare against compute_offering_total(offering_id, party_size).per_person_cents for the actual party size, never a stored number"
+
+M16:
+  desc: join_requests table does not exist
+  priority: P1
+  effort: S
+  gate: code
+  needs: []
+  files: [supabase/migrations]
+  constraints: []
+  note: >
+    Open question in plan-sources: listed under both Phase 1 Track A and Phase 3
+    Track A, neither doc resolves which. No dependency stated either way.
+
+M37:
+  desc: Nothing creates a crew_requests row
+  priority: P0
+  effort: M
+  gate: code
+  needs: []
+  files: []
+  constraints:
+    - "the server side already works, until the row is written match_crew_request has nothing to match and the live venue ladder never fires"
+    - "keep this on Track A even if schema work moves to the teammate"
+  note: >
+    The plan states a chain "crews, then invites, then crew_requests, then the
+    matcher fires" but names it by concept, not by id. Left empty rather than
+    guessing that crews is M14 and invites is M13.
+
+M9:
+  desc: quests table does not exist
+  priority: P0
+  effort: L
+  gate: code
+  needs: []
+  files: [supabase/migrations]
+  constraints: []
+
+M10:
+  desc: quest_votes table does not exist
+  priority: P0
+  effort: M
+  gate: code
+  needs: []
+  files: [supabase/migrations]
+  constraints: []
+
+M11:
+  desc: escrow and payment ledger tables do not exist
+  priority: P0
+  effort: M
+  gate: code
+  needs: []
+  files: [supabase/migrations]
+  constraints: []
+
+M65:
+  desc: One Supabase Realtime subscription helper
+  priority: P0
+  effort: M
+  gate: code
+  needs: []
+  files: [apps/mobile/src/lib]
+  constraints:
+    - "build once, four features consume it"
+    - "four consumers: chat messages, the live vote, waiting-room payments, the reveal broadcast"
+
+M6:
+  desc: Invite links cannot open the app, deep and universal links
+  priority: P0
+  effort: M
+  gate: code
+  needs: [M13]
+  files: [invite-link-landing-web.tsx]
+  constraints:
+    - "Track A owns entitlements and the Apple-hosted association file, Track B owns invite-link-landing-web.tsx and route handling"
+    - "/qa structurally cannot see this, it needs a real device or the Simulator"
+    - "verify on the Mac with xcrun simctl openurl"
+  note: >
+    Open question in plan-sources concerns ownership, not dependency: entitlements
+    and the association file are Track A, the landing screen and routing are Track
+    B. The M13 dependency is stated outright (crew_rls.sql:52 must be fixed before
+    any invite-link feature ships, and M6 is that feature), so it is kept.
+
+M61:
+  desc: No push token is ever registered
+  priority: P0
+  effort: M
+  gate: code
+  needs: [M17]
+  files: []
+  constraints:
+    - "EAS manages the APNs key"
+  note: >
+    Both docs state "Needs M2" (EAS Build config). M2 is DONE and is not an item
+    in plan.yaml, so it is not listed here under the ids-only rule. The M17
+    dependency is not stated in either doc and was added by decision: the push
+    token has nowhere to be stored until the device token table exists.
+
+M62:
+  desc: Stale package-not-installed comment in notifications pre-prompt
+  priority: P1
+  effort: S
+  gate: code
+  needs: []
+  files: [notifications-pre-prompt.tsx]
+  constraints:
+    - "urgent on its own, the app currently raises the permission dialog and throws the grant away"
+  note: >
+    Carries the same row-level "Needs M2" as M61 and M63, but the plan calls it
+    urgent on its own: the app raises the permission dialog and discards the grant.
+
+M63:
+  desc: No APNs or FCM credentials
+  priority: P0
+  effort: M
+  gate: apple_enrollment
+  needs: []
+  files: []
+  constraints:
+    - "credentials are configured through EAS"
+  note: >
+    TODOS says "Blocked behind M2, since credentials are configured through EAS".
+    M2 is DONE and not an item here. The human gate is not stated in either doc
+    and was added by decision, it is the same named apple_enrollment gate M20
+    uses, so the two cannot drift apart.
+
+M17:
+  desc: No device token storage
+  priority: P0
+  effort: M
+  gate: code
+  needs: []
+  files: []
+  constraints:
+    - "no table, no registration call"
+  note: >
+    Open question in plan-sources: M17 is not in the Phase 1 Track A table, and
+    neither doc states an M61 to M17 dependency. That edge has since been added
+    on M61 by decision, not from the docs. M17 itself has no stated blocker.
+
+M55:
+  desc: No Claude integration, AI stage one and two
+  priority: P0
+  effort: L
+  gate: code
+  needs: [M22, M23]
+  files: []
+  constraints: []
+  note: >
+    Phase 2 Track A, not Phase 1. Listed in plan-sources exclusions. Dependency is
+    stated outright: "Stage one is blocked on M22 and M23, because there are no
+    profiles to read."
