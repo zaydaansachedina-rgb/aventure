@@ -777,11 +777,13 @@ TODO to route to them once they exist.
 
 ## K. Design and code debt
 
-### M75. The home tab ships a developer toggle
+### M75. ~~The home tab ships a developer toggle~~ — DONE 2026-12-02
 `(tabs)/index.tsx:23`, a Live / Idle segmented control that forces the home
 state, not gated behind `__DEV__`. It renders for real users on the first screen
 after sign-in.
-**P0 · S**
+
+Gated on `__DEV__`. Release builds render a spacer with the same top inset, so the layout below does not shift.
+**DONE**
 
 ### M76. `layout-picker.tsx` and `components/layout-lab/` are a design lab
 Ten layout mockups plus a route to browse them. `layout-picker.tsx:4` says delete
