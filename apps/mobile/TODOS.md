@@ -325,7 +325,7 @@ The backend itself is already tracked as **M54**. This is only the doc-accuracy
 half: say plainly in the README that `api/` is a stub until M54 lands.
 **P2 · S**
 
-### M95. `docs/` has eleven files and no index
+### M95. ~~`docs/` has eleven files and no index~~ — DONE 2026-12-02
 `docs/` holds product-spec, build-plan, build-tasks, venue-workflow, deploy,
 auth-status, mobile-build-plan-2dev, player-app-design-sprint,
 venue-auth-v0-design, venue-supabase-build-plan, and a `reference/` directory.
@@ -347,6 +347,9 @@ historical.
 
 The shared Supabase project has 20 tables. The venue side owns most of them. What
 the crew app needs and does not have:
+
+`docs/README.md` lists every file as canonical, working or historical, flags `auth-status.md` as a snapshot, and points to where live status actually lives.
+**DONE**
 
 ### M9. No `quests` table
 The crew-facing record of an outing. `bookings` exists but is venue-shaped:
