@@ -286,7 +286,7 @@ Not done here, tracked separately: the free-tier project still has no automated
 backups. Every restore point is a manual dump someone has to remember to take.
 **DONE**
 
-### M94. Nothing records how two people are supposed to work together
+### M94. ~~Nothing records how two people are supposed to work together~~ — DONE 2026-12-02
 There is no `CONTRIBUTING.md`. The branch convention, the PR convention, and
 `/ship`'s version-claim protocol exist only in the heads of whoever has been
 running them, and a second full-time developer starts soon.
@@ -313,7 +313,9 @@ Specifically undocumented, all of it discovered by doing rather than reading:
 The cost is not confusion, it is collision: two people bumping to the same
 version, or one merging past the other's claimed slot, on a repo where that
 number is load-bearing.
-**P1 · S** (Track B, Phase 1)
+
+`CONTRIBUTING.md` at the root: branch naming, the four-part version as a collision guard, which part to bump, the `v<VERSION>` PR title rule, and the four merge gates. Proposes `<area>/<desc>-m<id>` as the branch convention; adjust if the team prefers another.
+**DONE**
 
 ### M93. ~~The README implies a working API backend~~ — DONE 2026-12-02
 `README.md` lists `bun run dev:api` on `:3001` and the workspace table carries
