@@ -315,7 +315,7 @@ version, or one merging past the other's claimed slot, on a repo where that
 number is load-bearing.
 **P1 · S** (Track B, Phase 1)
 
-### M93. The README implies a working API backend
+### M93. ~~The README implies a working API backend~~ — DONE 2026-12-02
 `README.md` lists `bun run dev:api` on `:3001` and the workspace table carries
 `@aventure/api` with no qualifier, but `api/src/index.ts` is roughly 30 lines of
 placeholder. A new developer runs the command, gets a server that serves nothing,
@@ -323,7 +323,9 @@ and cannot tell whether they broke it.
 
 The backend itself is already tracked as **M54**. This is only the doc-accuracy
 half: say plainly in the README that `api/` is a stub until M54 lands.
-**P2 · S**
+
+README now labels `api/` as a stub in the tree, the command list and the workspace table, with a paragraph saying what it serves, that nothing calls it, and that M54 is the real backend.
+**DONE**
 
 ### M95. ~~`docs/` has eleven files and no index~~ — DONE 2026-12-02
 `docs/` holds product-spec, build-plan, build-tasks, venue-workflow, deploy,
