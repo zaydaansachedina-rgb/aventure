@@ -171,6 +171,13 @@ the dashboard leads with.
 not just new ones. Needs a sane upper bound on the column plus a clearer field label,
 since 123 is more likely a misread of the question than a typo.
 
+**Progress 2026-12-02:** the onboarding half shipped. The field is relabelled
+"Most separate bookings in one night" with a hint that says groups, not guests,
+and client validation caps it at `MAX_GROUPS_PER_NIGHT` (40, in
+`apps/venue/src/onboarding/validation.ts`). Still open: the column CHECK and
+what to do with the live rows already above 40, which needs a migration and a
+decision per venue rather than a blind clamp.
+
 **Effort:** S
 **Priority:** P3
 **Depends on:** None.

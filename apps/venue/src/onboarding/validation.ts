@@ -2,6 +2,14 @@ import { needsVenueTypeOther } from "./types.js";
 import type { OnboardingDraft, StepKey } from "./types.js";
 import { toE164 } from "../lib/phone.js";
 
+/**
+ * Upper bound on venues.max_groups_per_day accepted at onboarding. Groups, not
+ * guests: a busy escape room runs a dozen sessions on a Saturday. The column
+ * itself only has a >= 1 CHECK; tightening it needs a migration that handles
+ * the live rows already above this (see TODOS.md).
+ */
+export const MAX_GROUPS_PER_NIGHT = 40;
+
 export type Errors = Partial<Record<keyof OnboardingDraft, string>>;
 
 // Was a loose 7-to-15-digit count, which accepted 437607178 -- nine digits, one
@@ -111,6 +119,10 @@ export function validateStep(step: StepKey, d: OnboardingDraft): Errors {
           e.maxGroupsPerNight = "How many groups can you take a night?";
         } else if (!isPositiveInt(d.maxGroupsPerNight)) {
           e.maxGroupsPerNight = "Enter a whole number.";
+        } else if (Number(d.maxGroupsPerNight) > MAX_GROUPS_PER_NIGHT) {
+          // Live data has a 123 in it. That is almost always guests, not groups,
+          // and it turns the dashboard's "0 of 123" KPI into noise.
+          e.maxGroupsPerNight = `That's a lot of separate groups for one night. Count bookings, not guests (up to ${MAX_GROUPS_PER_NIGHT}).`;
         }
       } else if (d.bookingMode === "slots") {
         const filled = d.slotStartTimes.filter((s) => s.trim());
