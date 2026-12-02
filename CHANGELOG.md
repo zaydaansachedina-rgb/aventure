@@ -7,6 +7,33 @@ the version in `VERSION` follows [Semantic Versioning](https://semver.org/).
 
 Versioning begins at 0.1.0. Work before this entry lives in git history only.
 
+## [0.1.2.0] - 2026-12-02
+
+A sweep down the backlog: things the app claimed to do and did not, a crash
+screen where there was a white screen, and the docs a second developer needs.
+
+- **Buttons that pretended now work or say they cannot.** The invite screen's
+  copy buttons only flashed a check mark; they copy now (M30). The quest card's
+  Save told people their card was in the camera roll when nothing was written;
+  it now says saving is not available yet. The notifications prompt and the
+  survey haptics stopped loading their packages lazily behind comments saying
+  they were not installed (M62, M81).
+- **Real users no longer see the developer Live/Idle toggle** on the home tab
+  (M75).
+- **A render crash shows a recovery screen** with a Try again button instead of
+  a white screen (M7).
+- **A bad Supabase env fails at boot with a clear message** that names the
+  variable, and a secret key is refused outright so it cannot ship in a bundle
+  (M86).
+- **The crew service fee lives in one place**, `lib/pricing.ts`, instead of two
+  literals that could disagree (M51).
+- **Venue dashboard:** the week grid has an empty state instead of ~800px of
+  blank table, and onboarding no longer accepts 123 as a nightly booking
+  capacity.
+- **Docs:** `CONTRIBUTING.md` (M94), a `docs/README.md` index (M95), and the
+  README now says `api/` is a stub (M93). Stray binaries removed from
+  `apps/mobile` (M89).
+
 ## [0.1.1.0] - 2026-08-06
 
 The app can be built. Until now every build was Expo Go, which cannot load

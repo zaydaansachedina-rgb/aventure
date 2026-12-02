@@ -30,9 +30,10 @@ export default function ShareableQuestCard() {
   };
 
   const onSave = () => {
-    // TODO: wire expo-media-library — capture the <QuestCard /> view to a PNG
-    // (react-native-view-shot) and saveToLibraryAsync() into the camera roll.
-    Alert.alert('Saved to camera roll', 'Your quest card is ready to post.');
+    // expo-media-library is installed, but saving needs the card captured to a
+    // PNG first, which needs react-native-view-shot (not installed). Until then
+    // say so plainly rather than claim a save that never happened (M68).
+    Alert.alert('Not available yet', 'Saving the card is coming soon. Use Share for now.');
   };
 
   return (

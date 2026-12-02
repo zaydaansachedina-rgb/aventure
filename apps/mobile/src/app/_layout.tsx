@@ -8,6 +8,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { lightPalette } from '@/constants/theme';
 import { ChatProvider } from '@/data/chatStore';
 import { JoinRequestsProvider } from '@/data/joinRequests';
@@ -15,6 +16,10 @@ import { SettingsProvider } from '@/data/settings';
 import { AuthProvider } from '@/lib/auth/AuthProvider';
 
 SplashScreen.preventAutoHideAsync();
+
+// expo-router picks up this named export and wraps every route below the root
+// layout with it, so a render throw shows a recovery screen, not a blank one.
+export { AppErrorBoundary as ErrorBoundary };
 
 export default function RootLayout() {
   const [loaded] = useFonts({

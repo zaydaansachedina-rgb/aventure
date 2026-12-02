@@ -124,7 +124,8 @@ export function AvailabilityStep({
 
           {draft.bookingMode === "hours" ? (
             <Field
-              label="Most groups in a night"
+              label="Most separate bookings in one night"
+              hint="Count groups, not guests. A party of eight is one booking."
               inputMode="numeric"
               value={draft.maxGroupsPerNight}
               onChange={(e) => update({ maxGroupsPerNight: e.target.value })}

@@ -13,7 +13,7 @@ aventure/
 │   └── venue/       React 18 + TS + Vite + Tailwind  (venue-facing app, :5174)
 ├── packages/
 │   └── shared/      Shared domain types + design system (@aventure/shared)
-├── api/             Node + TypeScript backend (@aventure/api, :3001)
+├── api/             Node + TypeScript backend (@aventure/api, :3001) — STUB, see below
 ├── supabase/        Database schema, migrations, seed data
 ├── design/          Design workspace (prototypes, tokens, references)
 ├── tsconfig.base.json
@@ -42,7 +42,7 @@ bun install          # install all workspace dependencies
 cp apps/venue/.env.example apps/venue/.env.local    # then fill in the two values
 bun run dev:venue    # run the venue app  (http://localhost:5174)
 
-bun run dev:api      # run the api        (http://localhost:3001)
+bun run dev:api      # run the api stub   (http://localhost:3001, serves /health only)
 
 bun run typecheck    # typecheck every workspace
 bun run test:db      # run the migration test suite (PGlite, no credentials needed)
@@ -54,6 +54,13 @@ because Vite reads env at startup and there is nothing to read. The two values c
 from the Supabase dashboard under Project Settings, and both are safe in a browser
 bundle: row-level security is the boundary, not key secrecy. Vite inlines them at
 build time, so editing `.env.local` means restarting the dev server.
+
+**`api/` is a placeholder.** It answers `GET /health` and returns an empty list
+from `GET /venues`, and that is all. Nothing in either app calls it: the venue app
+and the consumer app both talk to Supabase directly, and server-side work runs in
+Postgres functions and `supabase/functions`. If `dev:api` starts and serves
+nothing useful, you have not broken it. The real backend (the AI matching layer)
+is tracked as M54 in `apps/mobile/TODOS.md`.
 
 `bun run test:db` needs no credentials at all. It runs every migration against an
 in-process Postgres, so it is the one command that works on a fresh clone before
@@ -94,7 +101,7 @@ sends to that column.
 | ----------------- | ------------------ | ---------------------------------- |
 | `@aventure/venue` | `apps/venue`       | Venue-facing web app               |
 | `@aventure/shared`| `packages/shared`  | Shared types + design system       |
-| `@aventure/api`   | `api`              | Backend HTTP API                   |
+| `@aventure/api`   | `api`              | Backend HTTP API (stub until M54)  |
 | (not a workspace) | `apps/mobile`      | Consumer app, own npm + Expo tooling |
 
 See [`supabase/README.md`](./supabase/README.md) for database workflows.

@@ -18,16 +18,15 @@
  */
 import "react-native-url-polyfill/auto";
 import { createClient } from "@supabase/supabase-js";
+import { validatePublicEnv } from "@/lib/env";
 import { sessionStorage } from "@/lib/secureStorage";
 
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const supabasePublishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-
-if (!supabaseUrl || !supabasePublishableKey) {
-  throw new Error(
-    "Missing EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: copy apps/mobile/.env.example to .env and fill in the real values."
-  );
-}
+// Must reference process.env.EXPO_PUBLIC_* directly: Expo inlines them by
+// static name at build time, so they cannot be read through a variable key.
+const { supabaseUrl, supabasePublishableKey } = validatePublicEnv({
+  url: process.env.EXPO_PUBLIC_SUPABASE_URL,
+  key: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+});
 
 export const supabase = createClient(supabaseUrl, supabasePublishableKey, {
   auth: {

@@ -143,10 +143,12 @@ rather than a hello-world spec.
 nothing. The entire crew growth loop runs through this link.
 **P0 · M**
 
-### M7. No error boundary
+### M7. ~~No error boundary~~ — DONE 2026-12-02
 Nothing catches a render throw. One bad row from a query that finally goes live
 white-screens the app with no recovery path.
-**P1 · S**
+
+`src/components/AppErrorBoundary.tsx`, exported as `ErrorBoundary` from the root layout so expo-router wraps every route. System fonts only, retry button, error message shown in dev builds only. A throw inside the root layout itself is still uncaught; reporting it anywhere waits on M8.
+**DONE**
 
 ### M90. No UGC moderation, and it is a hard store gate
 Crew chat (M12, M34) and photo dump (M67) make this a user-generated-content app.
@@ -284,7 +286,7 @@ Not done here, tracked separately: the free-tier project still has no automated
 backups. Every restore point is a manual dump someone has to remember to take.
 **DONE**
 
-### M94. Nothing records how two people are supposed to work together
+### M94. ~~Nothing records how two people are supposed to work together~~ — DONE 2026-12-02
 There is no `CONTRIBUTING.md`. The branch convention, the PR convention, and
 `/ship`'s version-claim protocol exist only in the heads of whoever has been
 running them, and a second full-time developer starts soon.
@@ -311,9 +313,11 @@ Specifically undocumented, all of it discovered by doing rather than reading:
 The cost is not confusion, it is collision: two people bumping to the same
 version, or one merging past the other's claimed slot, on a repo where that
 number is load-bearing.
-**P1 · S** (Track B, Phase 1)
 
-### M93. The README implies a working API backend
+`CONTRIBUTING.md` at the root: branch naming, the four-part version as a collision guard, which part to bump, the `v<VERSION>` PR title rule, and the four merge gates. Proposes `<area>/<desc>-m<id>` as the branch convention; adjust if the team prefers another.
+**DONE**
+
+### M93. ~~The README implies a working API backend~~ — DONE 2026-12-02
 `README.md` lists `bun run dev:api` on `:3001` and the workspace table carries
 `@aventure/api` with no qualifier, but `api/src/index.ts` is roughly 30 lines of
 placeholder. A new developer runs the command, gets a server that serves nothing,
@@ -321,9 +325,11 @@ and cannot tell whether they broke it.
 
 The backend itself is already tracked as **M54**. This is only the doc-accuracy
 half: say plainly in the README that `api/` is a stub until M54 lands.
-**P2 · S**
 
-### M95. `docs/` has eleven files and no index
+README now labels `api/` as a stub in the tree, the command list and the workspace table, with a paragraph saying what it serves, that nothing calls it, and that M54 is the real backend.
+**DONE**
+
+### M95. ~~`docs/` has eleven files and no index~~ — DONE 2026-12-02
 `docs/` holds product-spec, build-plan, build-tasks, venue-workflow, deploy,
 auth-status, mobile-build-plan-2dev, player-app-design-sprint,
 venue-auth-v0-design, venue-supabase-build-plan, and a `reference/` directory.
@@ -345,6 +351,9 @@ historical.
 
 The shared Supabase project has 20 tables. The venue side owns most of them. What
 the crew app needs and does not have:
+
+`docs/README.md` lists every file as canonical, working or historical, flags `auth-status.md` as a snapshot, and points to where live status actually lives.
+**DONE**
 
 ### M9. No `quests` table
 The crew-facing record of an outing. `bookings` exists but is venue-shaped:
@@ -491,11 +500,13 @@ Six characters, any six, then forward. No code exists to check against.
 same code.
 **P0 · S**
 
-### M30. The copy button on the invite screen does not copy
+### M30. ~~The copy button on the invite screen does not copy~~ — DONE 2026-12-02
 `invite-screen.tsx:16` says no clipboard module is bundled. `expo-clipboard`
 @8.0.8 has been in `package.json` since at least August 2. The comment is stale
 and the button is a visual affordance that lies. Share does work.
-**P1 · S**
+
+Both copy targets now write through `Clipboard.setStringAsync`, and the check mark only shows after the write resolves. The code itself is still the hardcoded one; that is M29.
+**DONE**
 
 ### M31. `browse-public-crews.tsx` is a 16-line placeholder
 The route exists and is reachable. There is no discovery query behind it.
@@ -627,11 +638,13 @@ collecting card data, which is the right call. It just is not payment.
 construction. Real settlement has to read the booking and the escrow ledger.
 **P1 · M**
 
-### M51. The service fee is a literal in two files
+### M51. ~~The service fee is a literal in two files~~ — DONE 2026-12-02
 `SERVICE_FEE_PCT = 7` in `budget-settlement.tsx:9`, and again in
 `(quest)/budget.tsx`. `docs/product-spec.md` §12 sets the take at roughly 12%,
 7% crew plus 5% venue. Two copies of a number that will change.
-**P1 · S**
+
+One constant, `CREW_SERVICE_FEE_PCT` in `src/lib/pricing.ts`, with a `serviceFee()` helper. Settlement now derives its fee line from the venue spend instead of a literal. The rate is still 7% (crew half of §12's split); making it server-configured is future work.
+**DONE**
 
 ### M52. No currency anywhere
 Root `TODOS.md` tracks this from the venue side as P2, must land before the first
@@ -702,11 +715,13 @@ dialog and then does nothing with the result. No token is read, stored, or sent
 anywhere. Push is how a crew learns their quest was revealed.
 **P0 · M**
 
-### M62. That screen's comment says the package is not installed
+### M62. ~~That screen's comment says the package is not installed~~ — DONE 2026-12-02
 `notifications-pre-prompt.tsx:11`. Stale, same class as M30. The lazy require now
 succeeds, which means the permission prompt fires and the app silently discards
 what it was granted, which is worse than not asking.
-**P1 · S**
+
+Static import, stale comment removed, and the screen now only asks while the status is undetermined. Registering the token is still M61.
+**DONE**
 
 ### M63. No APNs or FCM credentials
 Blocked behind M2, since credentials are configured through EAS.
@@ -777,11 +792,13 @@ TODO to route to them once they exist.
 
 ## K. Design and code debt
 
-### M75. The home tab ships a developer toggle
+### M75. ~~The home tab ships a developer toggle~~ — DONE 2026-12-02
 `(tabs)/index.tsx:23`, a Live / Idle segmented control that forces the home
 state, not gated behind `__DEV__`. It renders for real users on the first screen
 after sign-in.
-**P0 · S**
+
+Gated on `__DEV__`. Release builds render a spacer with the same top inset, so the layout below does not shift.
+**DONE**
 
 ### M76. `layout-picker.tsx` and `components/layout-lab/` are a design lab
 Ten layout mockups plus a route to browse them. `layout-picker.tsx:4` says delete
@@ -817,12 +834,14 @@ through 3 as "Not Started". All of them are built. Anyone using it to plan work
 will plan the wrong work.
 **P1 · S**
 
-### M81. Stale "dependency not installed" comments in four files
+### M81. ~~Stale "dependency not installed" comments in four files~~ — DONE 2026-12-02
 `survey-question.tsx:20` (haptics), `invite-screen.tsx:16` (clipboard),
 `notifications-pre-prompt.tsx:11` (notifications), and the media-library note in
 `shareable-quest-card.tsx`. All four packages are installed now. Two of them
 (M30, M62) hide real broken behaviour behind the excuse.
-**P1 · S**
+
+All four resolved. Clipboard (M30) and notifications (M62) in their own commits; haptics is now a static import; the quest card's Save no longer claims a save that did not happen (real saving is still M68).
+**DONE**
 
 ### M82. ~~`AGENTS.md` points at the wrong Expo docs~~ — FIXED 2026-08-05
 Corrected to v54 to match `expo ^54.0.35`, and the file now tells the reader to
@@ -881,10 +900,12 @@ value was verified against one consumer and written down as correct for all of
 them.
 **DONE**
 
-### M86. No env validation at startup
+### M86. ~~No env validation at startup~~ — DONE 2026-12-02
 A missing or wrong `EXPO_PUBLIC_SUPABASE_URL` surfaces as a network error inside
 a screen rather than a clear boot failure.
-**P2 · S**
+
+`src/lib/env.ts` validates both values at module load: present, a parseable https URL with no path (http allowed only for localhost), and a key that looks publishable. A `sb_secret_` key is refused outright so it can never ship in a bundle. Errors name the variable and say how to fix it locally and on EAS.
+**DONE**
 
 ### M87. No offline or network-failure handling
 Every future query needs it, and the pattern should be decided once before there
@@ -911,7 +932,7 @@ wrong directory once. Delete it or empty it.
 **P1 · S**
 </details>
 
-### M89. `kickbacks.vsix` is committed at the app root
+### M89. ~~`kickbacks.vsix` is committed at the app root~~ — DONE 2026-12-02
 A 280KB VS Code extension binary sitting in `apps/mobile/`. Also
 `aventure-qr.png` and `.env.bak-20260802-113208`.
 **P2 · S**
@@ -939,3 +960,6 @@ The dependency spine, ignoring priority labels:
 
 M1, M75, M76 and M45 are an afternoon of cleanup that should not wait for any of
 the above.
+
+Removed `kickbacks.vsix` and `aventure-qr.png` (nothing referenced either) and added `*.vsix` to `.gitignore`. The `.env.bak` was never tracked; `.env.*` already ignores it. Both binaries remain in git history if wanted.
+**DONE**

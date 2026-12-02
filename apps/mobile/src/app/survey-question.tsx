@@ -1,4 +1,5 @@
 import { Feather } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
@@ -15,26 +16,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Txt } from '@/components/ui';
 import { Fonts, lightPalette, radius, Spacing } from '@/constants/theme';
 
-/**
- * FLAG — optional native dependency.
- * `expo-haptics` is NOT in package.json yet and we must not run npm install here.
- * It's loaded lazily so the survey type-checks and runs without it; once a teammate
- * runs `npx expo install expo-haptics`, the selection tap fires automatically.
- */
-type HapticsModule = { selectionAsync?: () => Promise<void> | void };
-let Haptics: HapticsModule | null = null;
-try {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  Haptics = require('expo-haptics') as HapticsModule;
-} catch {
-  Haptics = null;
-}
+/** Light selection tap on answer. Haptics are unavailable on web; ignore there. */
 function tapHaptic() {
-  try {
-    void Haptics?.selectionAsync?.();
-  } catch {
-    /* no-op when expo-haptics isn't installed */
-  }
+  Haptics.selectionAsync().catch(() => {});
 }
 
 /* --------------------------------------------------------------- Data model */

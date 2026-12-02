@@ -3,8 +3,9 @@
  *   live → HomeLive  (timeline w/ pulsing NOW node)
  *   idle → HomeIdle  (dashboard + "Start a quest" invitation)
  *
- * The DEV toggle forces a state so both can be compared on-device; the default is
- * derived from the data (a live quest → live, else idle). The chat bar stays
+ * The state is derived from the data (a live quest → live, else idle). In
+ * development builds only (`__DEV__`), a toggle forces either state so both can
+ * be compared on-device; release builds never render it. The chat bar stays
  * pinned above the tab bar.
  */
 import { Feather } from '@expo/vector-icons';
@@ -35,20 +36,25 @@ export default function Home() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <StatusBar style="dark" />
 
-      {/* DEV state toggle — remove once Home state is driven by real data. */}
-      <View style={[styles.devStrip, { paddingTop: insets.top + 8 }]}>
-        <View style={styles.segment}>
-          {SEGMENTS.map((s) => {
-            const on = view === s.key;
-            return (
-              <Pressable key={s.key} style={[styles.segBtn, on && styles.segBtnOn]} onPress={() => setView(s.key)}>
-                <Text style={[styles.segTxt, on && styles.segTxtOn]}>{s.label}</Text>
-              </Pressable>
-            );
-          })}
+      {/* DEV state toggle. Gated on __DEV__ so it never reaches a real user (M75).
+          Release builds keep the same top inset via the spacer below. */}
+      {__DEV__ ? (
+        <View style={[styles.devStrip, { paddingTop: insets.top + 8 }]}>
+          <View style={styles.segment}>
+            {SEGMENTS.map((s) => {
+              const on = view === s.key;
+              return (
+                <Pressable key={s.key} style={[styles.segBtn, on && styles.segBtnOn]} onPress={() => setView(s.key)}>
+                  <Text style={[styles.segTxt, on && styles.segTxtOn]}>{s.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <LabLink />
         </View>
-        <LabLink />
-      </View>
+      ) : (
+        <View style={{ paddingTop: insets.top }} />
+      )}
 
       <View style={{ flex: 1 }}>{view === 'live' ? <HomeLive /> : <HomeIdle />}</View>
 

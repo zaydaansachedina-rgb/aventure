@@ -3,10 +3,10 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { AppHeader, Button, Card, Screen, SectionLabel, Txt } from '@/components/ui';
 import { Fonts, lightPalette, radius } from '@/constants/theme';
+import { CREW_SERVICE_FEE_PCT, serviceFee } from '@/lib/pricing';
 
-// Service fee matches the live-quest budget screen (see (quest)/budget.tsx).
-// Everything below reconciles: escrow = spend + fee + refund.
-const SERVICE_FEE_PCT = 7;
+// Everything below reconciles: escrow = spend + fee + refund. The fee rate is
+// shared with the budget picker through lib/pricing.
 
 const QUEST = { name: 'Sunset Kayak & Tacos', date: 'May 24, 2026' };
 
@@ -14,12 +14,24 @@ const QUEST = { name: 'Sunset Kayak & Tacos', date: 'May 24, 2026' };
 const ESCROW = 64.2;
 
 // Where the money actually went. Venues are paid directly by Aventure.
-const LINE_ITEMS = [
+const VENUE_ITEMS = [
   { label: 'Rooftop tacos & drinks', amount: 31.0, icon: 'coffee' as const },
   { label: 'Sunset kayak rental', amount: 18.0, icon: 'anchor' as const },
+];
+const VENUE_SPEND = VENUE_ITEMS.reduce((sum, l) => sum + l.amount, 0);
+
+type LineItem = {
+  label: string;
+  amount: number;
+  icon: 'coffee' | 'anchor' | 'shield';
+  nonRefundable?: boolean;
+};
+
+const LINE_ITEMS: LineItem[] = [
+  ...VENUE_ITEMS,
   {
-    label: `Aventure service fee · ${SERVICE_FEE_PCT}%`,
-    amount: 4.2,
+    label: `Aventure service fee · ${CREW_SERVICE_FEE_PCT}%`,
+    amount: serviceFee(VENUE_SPEND),
     icon: 'shield' as const,
     nonRefundable: true,
   },
