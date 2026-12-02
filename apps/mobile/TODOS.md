@@ -491,11 +491,13 @@ Six characters, any six, then forward. No code exists to check against.
 same code.
 **P0 · S**
 
-### M30. The copy button on the invite screen does not copy
+### M30. ~~The copy button on the invite screen does not copy~~ — DONE 2026-12-02
 `invite-screen.tsx:16` says no clipboard module is bundled. `expo-clipboard`
 @8.0.8 has been in `package.json` since at least August 2. The comment is stale
 and the button is a visual affordance that lies. Share does work.
-**P1 · S**
+
+Both copy targets now write through `Clipboard.setStringAsync`, and the check mark only shows after the write resolves. The code itself is still the hardcoded one; that is M29.
+**DONE**
 
 ### M31. `browse-public-crews.tsx` is a 16-line placeholder
 The route exists and is reachable. There is no discovery query behind it.

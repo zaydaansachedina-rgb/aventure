@@ -1,4 +1,5 @@
 import { Feather } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Share, StyleSheet, View } from 'react-native';
@@ -13,10 +14,14 @@ export default function InviteScreen() {
   const router = useRouter();
   const [copied, setCopied] = useState<null | 'code' | 'link'>(null);
 
-  // NOTE: no clipboard module is bundled (expo-clipboard isn't installed and RN's
-  // core Clipboard is removed), so copy is a visual affordance only. Wire
-  // expo-clipboard's setStringAsync here once it lands. Share IS functional below.
-  function flagCopied(which: 'code' | 'link') {
+  // Copies for real via expo-clipboard (M30). The check mark only appears once
+  // the write has resolved, so a failed copy never claims success.
+  async function copy(which: 'code' | 'link') {
+    try {
+      await Clipboard.setStringAsync(which === 'code' ? CODE : `https://${LINK}`);
+    } catch {
+      return;
+    }
     setCopied(which);
     setTimeout(() => setCopied((c) => (c === which ? null : c)), 1600);
   }
@@ -53,12 +58,12 @@ export default function InviteScreen() {
           <CopyRow
             label={copied === 'code' ? 'Code copied' : 'Copy code'}
             done={copied === 'code'}
-            onPress={() => flagCopied('code')}
+            onPress={() => copy('code')}
           />
 
           {/* shareable link */}
           <Txt variant="label" color={lightPalette.textMuted} style={{ marginTop: 26 }}>Invite link</Txt>
-          <Pressable style={styles.linkRow} onPress={() => flagCopied('link')}>
+          <Pressable style={styles.linkRow} onPress={() => copy('link')}>
             <Feather name="link" size={16} color={lightPalette.textMuted} />
             <Txt variant="body" style={{ flex: 1, marginLeft: 10, fontSize: 15 }}>{LINK}</Txt>
             <Feather
