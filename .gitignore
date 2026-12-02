@@ -50,3 +50,6 @@ supabase/.temp/
 # Never commit these; they are restore points, not source.
 backup-*.sql
 *.dump
+
+# Editor extension packages (M89: one was committed by accident)
+*.vsix

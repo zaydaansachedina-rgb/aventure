@@ -925,7 +925,7 @@ wrong directory once. Delete it or empty it.
 **P1 · S**
 </details>
 
-### M89. `kickbacks.vsix` is committed at the app root
+### M89. ~~`kickbacks.vsix` is committed at the app root~~ — DONE 2026-12-02
 A 280KB VS Code extension binary sitting in `apps/mobile/`. Also
 `aventure-qr.png` and `.env.bak-20260802-113208`.
 **P2 · S**
@@ -953,3 +953,6 @@ The dependency spine, ignoring priority labels:
 
 M1, M75, M76 and M45 are an afternoon of cleanup that should not wait for any of
 the above.
+
+Removed `kickbacks.vsix` and `aventure-qr.png` (nothing referenced either) and added `*.vsix` to `.gitignore`. The `.env.bak` was never tracked; `.env.*` already ignores it. Both binaries remain in git history if wanted.
+**DONE**
