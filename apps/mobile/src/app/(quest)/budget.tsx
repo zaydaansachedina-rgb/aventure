@@ -7,10 +7,9 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { FlowHeader, WarmButton } from '@/components/warm';
+import { CREW_SERVICE_FEE_PCT as SERVICE_FEE_PCT } from '@/lib/pricing';
 import { nw } from '@/theme/natureWarm';
 
-// design/CLAUDE.md says 8%, build brief says 7% — using 7% and flagging in one place.
-const SERVICE_FEE_PCT = 7;
 
 const TIERS = [
   { label: 'Easy', range: '$20–40', mid: 30, note: 'Coffee, casual eats, low-key' },

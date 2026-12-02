@@ -629,11 +629,13 @@ collecting card data, which is the right call. It just is not payment.
 construction. Real settlement has to read the booking and the escrow ledger.
 **P1 · M**
 
-### M51. The service fee is a literal in two files
+### M51. ~~The service fee is a literal in two files~~ — DONE 2026-12-02
 `SERVICE_FEE_PCT = 7` in `budget-settlement.tsx:9`, and again in
 `(quest)/budget.tsx`. `docs/product-spec.md` §12 sets the take at roughly 12%,
 7% crew plus 5% venue. Two copies of a number that will change.
-**P1 · S**
+
+One constant, `CREW_SERVICE_FEE_PCT` in `src/lib/pricing.ts`, with a `serviceFee()` helper. Settlement now derives its fee line from the venue spend instead of a literal. The rate is still 7% (crew half of §12's split); making it server-configured is future work.
+**DONE**
 
 ### M52. No currency anywhere
 Root `TODOS.md` tracks this from the venue side as P2, must land before the first
