@@ -1,4 +1,5 @@
 import { Feather } from '@expo/vector-icons';
+import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -7,22 +8,15 @@ import { Button, Txt } from '@/components/ui';
 import { Fonts, lightPalette, Spacing } from '@/constants/theme';
 
 /**
- * FLAG — optional native dependency.
- * `expo-notifications` is NOT in package.json yet and we must not run npm install.
- * It's loaded lazily so this screen type-checks and runs without it; once a
- * teammate runs `npx expo install expo-notifications`, the real iOS permission
- * dialog fires on "Turn on". Until then the button just continues the flow.
+ * Pre-permission screen for push notifications.
+ *
+ * `expo-notifications` is installed, so "Turn on" fires the real OS dialog. It
+ * only asks when the status is still undetermined: re-asking after a denial is
+ * a no-op on iOS and just delays the flow.
+ *
+ * Still open: the push token is not registered anywhere (M61, needs the device
+ * token table from M17), so a grant here is recorded by the OS but not yet used.
  */
-type NotificationsModule = {
-  requestPermissionsAsync?: () => Promise<unknown>;
-};
-let Notifications: NotificationsModule | null = null;
-try {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  Notifications = require('expo-notifications') as NotificationsModule;
-} catch {
-  Notifications = null;
-}
 
 const REASONS: { icon: keyof typeof Feather.glyphMap; title: string; body: string }[] = [
   {
@@ -49,9 +43,13 @@ export default function Screen() {
 
   async function enable() {
     try {
-      await Notifications?.requestPermissionsAsync?.();
+      const { status, canAskAgain } = await Notifications.getPermissionsAsync();
+      if (status === 'undetermined' && canAskAgain) {
+        await Notifications.requestPermissionsAsync();
+      }
     } catch {
-      /* no-op when expo-notifications isn't installed */
+      // Web and some simulators have no notification runtime. The flow carries
+      // on either way; this screen never blocks onboarding.
     }
     next();
   }

@@ -704,11 +704,13 @@ dialog and then does nothing with the result. No token is read, stored, or sent
 anywhere. Push is how a crew learns their quest was revealed.
 **P0 · M**
 
-### M62. That screen's comment says the package is not installed
+### M62. ~~That screen's comment says the package is not installed~~ — DONE 2026-12-02
 `notifications-pre-prompt.tsx:11`. Stale, same class as M30. The lazy require now
 succeeds, which means the permission prompt fires and the app silently discards
 what it was granted, which is worse than not asking.
-**P1 · S**
+
+Static import, stale comment removed, and the screen now only asks while the status is undetermined. Registering the token is still M61.
+**DONE**
 
 ### M63. No APNs or FCM credentials
 Blocked behind M2, since credentials are configured through EAS.
