@@ -823,12 +823,14 @@ through 3 as "Not Started". All of them are built. Anyone using it to plan work
 will plan the wrong work.
 **P1 · S**
 
-### M81. Stale "dependency not installed" comments in four files
+### M81. ~~Stale "dependency not installed" comments in four files~~ — DONE 2026-12-02
 `survey-question.tsx:20` (haptics), `invite-screen.tsx:16` (clipboard),
 `notifications-pre-prompt.tsx:11` (notifications), and the media-library note in
 `shareable-quest-card.tsx`. All four packages are installed now. Two of them
 (M30, M62) hide real broken behaviour behind the excuse.
-**P1 · S**
+
+All four resolved. Clipboard (M30) and notifications (M62) in their own commits; haptics is now a static import; the quest card's Save no longer claims a save that did not happen (real saving is still M68).
+**DONE**
 
 ### M82. ~~`AGENTS.md` points at the wrong Expo docs~~ — FIXED 2026-08-05
 Corrected to v54 to match `expo ^54.0.35`, and the file now tells the reader to
