@@ -143,10 +143,12 @@ rather than a hello-world spec.
 nothing. The entire crew growth loop runs through this link.
 **P0 · M**
 
-### M7. No error boundary
+### M7. ~~No error boundary~~ — DONE 2026-12-02
 Nothing catches a render throw. One bad row from a query that finally goes live
 white-screens the app with no recovery path.
-**P1 · S**
+
+`src/components/AppErrorBoundary.tsx`, exported as `ErrorBoundary` from the root layout so expo-router wraps every route. System fonts only, retry button, error message shown in dev builds only. A throw inside the root layout itself is still uncaught; reporting it anywhere waits on M8.
+**DONE**
 
 ### M90. No UGC moderation, and it is a hard store gate
 Crew chat (M12, M34) and photo dump (M67) make this a user-generated-content app.
