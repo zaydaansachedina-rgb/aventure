@@ -893,10 +893,12 @@ value was verified against one consumer and written down as correct for all of
 them.
 **DONE**
 
-### M86. No env validation at startup
+### M86. ~~No env validation at startup~~ — DONE 2026-12-02
 A missing or wrong `EXPO_PUBLIC_SUPABASE_URL` surfaces as a network error inside
 a screen rather than a clear boot failure.
-**P2 · S**
+
+`src/lib/env.ts` validates both values at module load: present, a parseable https URL with no path (http allowed only for localhost), and a key that looks publishable. A `sb_secret_` key is refused outright so it can never ship in a bundle. Errors name the variable and say how to fix it locally and on EAS.
+**DONE**
 
 ### M87. No offline or network-failure handling
 Every future query needs it, and the pattern should be decided once before there
