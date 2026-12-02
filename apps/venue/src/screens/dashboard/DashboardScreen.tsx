@@ -22,6 +22,7 @@ import {
   formatWeekRange,
   seedHours,
   venueFractionalHour,
+  venueYmd,
 } from "../../components/WeekGrid.js";
 
 function greetingWord(hour: number): string {
@@ -64,6 +65,14 @@ export function DashboardScreen() {
   // an owner checking in from another country is still opening their venue's day.
   const localHour = venueLocalHour(today, tz);
   const firstName = venue.data?.contactName.split(" ")[0] ?? "";
+
+  // Bucketed by the venue's own calendar day, exactly as WeekGrid places them,
+  // so the empty state and the grid can never disagree about "this week".
+  const weekYmds = useMemo(() => new Set(week.days.map((d) => d.ymd)), [week.days]);
+  const weekCount = (weekBookings.data ?? []).filter((b) =>
+    weekYmds.has(venueYmd(new Date(b.startsAt), tz)),
+  ).length;
+  const weekIsEmpty = !weekBookings.loading && !weekBookings.error && weekCount === 0;
 
   const todayTotalCents = (bookings.data ?? []).reduce((n, b) => n + b.amountCents, 0);
   const todayCount = bookings.data?.length ?? 0;
@@ -153,14 +162,31 @@ export function DashboardScreen() {
               </span>
             </div>
           </div>
-          <WeekGrid
-            days={week.days}
-            hours={hours}
-            blocked={[]}
-            bookings={weekBookings.data ?? []}
-            nowFrac={nowFrac}
-            tz={tz}
-          />
+          {weekIsEmpty ? (
+            // A new venue's first view of their dashboard used to be ~800px of
+            // empty grid. Same voice as the Today card's empty state beside it.
+            <div className="flex flex-col items-start gap-3 px-5 py-10">
+              <p className="font-display text-base font-semibold text-ink">
+                Nothing booked this week yet
+              </p>
+              <p className="max-w-md text-sm text-muted-dark">
+                Confirmed crews and new requests land on this grid the moment they come in.
+                Make sure your open hours are right so the matcher can send groups your way.
+              </p>
+              <Link to="/calendar" className="text-sm font-semibold text-secondary hover:underline">
+                Check your hours
+              </Link>
+            </div>
+          ) : (
+            <WeekGrid
+              days={week.days}
+              hours={hours}
+              blocked={[]}
+              bookings={weekBookings.data ?? []}
+              nowFrac={nowFrac}
+              tz={tz}
+            />
+          )}
         </Card>
 
         <Card className="p-0">

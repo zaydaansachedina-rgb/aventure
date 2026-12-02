@@ -158,24 +158,6 @@ each. Filtering on a static price is wrong in both directions.
 **Priority:** P2
 **Depends on:** The matcher (see "Doorbell: SMS delivery").
 
-### Dashboard week grid has no empty state
-
-**What:** The "This week" card renders roughly 800px of empty grid for a venue with no
-bookings. The "Today" card directly beside it has a warm, well-written empty state for
-the same condition.
-
-**Why:** A new venue's first view of their own dashboard is a large blank table. This
-is not a missing idea, it is an inconsistency: the copy that handles this well already
-exists one card over.
-
-**Context:** Every venue passes through this state, and it is the only state they see
-until their first booking arrives, so it is a bigger share of the dashboard's real use
-than its size suggests.
-
-**Effort:** S
-**Priority:** P3
-**Depends on:** None.
-
 ### Onboarding accepts a nonsense daily capacity
 
 **What:** `venues.max_groups_per_day` carries only a `>= 1` CHECK, so a venue can enter
@@ -250,6 +232,22 @@ the next person reading the advisor does not "fix" it and break the doorbell.
 **Depends on:** A test proving the public doorbell survives it.
 
 ## Completed
+
+### Dashboard week grid has no empty state — fixed 2026-12-02
+
+**What it was:** The "This week" card renders roughly 800px of empty grid for a venue with no
+bookings. The "Today" card directly beside it has a warm, well-written empty state for
+the same condition.
+
+**Why:** A new venue's first view of their own dashboard is a large blank table. This
+is not a missing idea, it is an inconsistency: the copy that handles this well already
+exists one card over.
+
+**Context:** Every venue passes through this state, and it is the only state they see
+until their first booking arrives, so it is a bigger share of the dashboard's real use
+than its size suggests.
+
+**What shipped:** When nothing in the visible week is pending or confirmed, the card shows a short empty state in the Today card's voice, with a link to the calendar to check hours, instead of the blank grid. The check buckets bookings by the venue's own calendar day with the same `venueYmd` WeekGrid uses, so the two cannot disagree. A load error still renders the grid rather than claiming the week is empty.
 
 ### Doorbell read window closed — fixed 2026-08-05
 
@@ -391,7 +389,6 @@ Following it is what made the venue dashboard feel cramped in the first place.
 density table, the original mobile values unchanged, and a third table of the desktop
 values `apps/venue` actually uses: card padding 24px rising to 32px at `sm`+, page
 gutter 24/32px, and gaps of 8 / 16 / 24 / 32px. The doc and the code agree again.
-
 
 ### Settings "Save" did not save — fixed 2026-08-06
 
